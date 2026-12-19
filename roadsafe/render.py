@@ -53,8 +53,8 @@ class Renderer:
 
         # header
         self._text(canvas, "ROADSAFE", (24, 34), 0.95, (255, 255, 255), 2)
-        self._text(canvas, "multi-camera pedestrian alert", (172, 33), 0.5, DIM, 1)
-        self._text(canvas, "simulated 2-camera network on real city traffic footage", (24, 50), 0.4, (120, 120, 120), 1)
+        self._text(canvas, "multi-camera pedestrian alert", (236, 33), 0.5, DIM, 1)
+        self._text(canvas, "simulated 2-camera network on real city traffic footage", (236, 50), 0.4, (120, 120, 120), 1)
         clock = f"{hh:02d}:{mm:02d}:{ss:02d}"
         self._text(canvas, clock, (W - 130, 34), 0.7, TEXT, 1)
         n_cam = len(self.cams)

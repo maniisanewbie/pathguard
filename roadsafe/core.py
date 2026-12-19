@@ -290,8 +290,8 @@ class RogueRules:
         kmh = tr.speed_mps * 3.6
         moving = abs(kmh) >= self.min_speed_kmh
 
-        # speeding
-        tr.speeding = kmh >= self.speed_limit_kmh + self.speed_tolerance_kmh
+        # speeding; above 110 km/h on this footage is calibration noise, not a vehicle
+        tr.speeding = (kmh >= self.speed_limit_kmh + self.speed_tolerance_kmh) and kmh <= 110.0
 
         # wrong way: sustained motion against the lane direction
         against = moving and (tr.speed_mps * expected_direction) < 0

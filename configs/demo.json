@@ -4,7 +4,7 @@
   "detector": {
     "model": "models/yolox.onnx",
     "input_size": 640,
-    "score_threshold": 0.35,
+    "score_threshold": 0.28,
     "nms_threshold": 0.45
   },
   "road": {
@@ -121,17 +121,17 @@
         300
       ],
       "detect_roi": [
-        140,
+        40,
         320,
-        580,
-        315
+        680,
+        400
       ],
       "role": "downstream",
       "pedestrian_zone": [
-        180,
-        500,
-        300,
-        120
+        40,
+        560,
+        260,
+        160
       ],
       "alert_station": 236,
       "match_station_min": 190

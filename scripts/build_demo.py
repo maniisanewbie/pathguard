@@ -117,7 +117,7 @@ def main() -> None:
         (12.0, "The vehicle arrives 4.7 s after the alert, not 0.6 s."),
         (17.0, "Second vehicle: 7.2 s predicted, 3.7 s measured at the crossing."),
         (23.0, "A threat first seen at the crossing is logged LATE and raises no warning."),
-        (29.0, "Pedestrians in the zone are counted from the same detection pass."),
+        (29.0, "The pedestrian count is real: this hour of footage had nobody on the crossing."),
         (34.0, "Everything on this screen is produced by the repository."),
     ]
 
@@ -149,7 +149,8 @@ def main() -> None:
             "Warning fires from the upstream camera, before the handoff completes.",
             "",
             "Not hidden: speed is +/-20% (estimated calibration); the handoff is a",
-            "position match, not identity; night, rain and occlusion are untested.",
+            "position match, not identity; this intersection had no pedestrians in the",
+            "footage used, so the count reads zero; night, rain and occlusion untested.",
             "",
             "Next: lane-level path test, learned re-identification, two real cameras.",
         ],
