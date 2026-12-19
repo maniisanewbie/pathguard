@@ -110,7 +110,7 @@ def main() -> None:
     # --- 2. the system working, real console frames (40 s) --------------
     console_iter = frame_iter(args.console, 0, 40)
     console_text = [
-        (0.0, "Two cameras on one corridor. The striped band between them is a blind gap."),
+        (0.0, "Two cameras, one corridor, a blind gap. Pedestrian count is zero: nobody crossed this hour."),
         (2.4, "A vehicle runs 50 km/h in a 45 zone. The upstream camera flags it."),
         (5.6, "It predicts the crossing 88 m ahead: ETA 6.3 s. The warning fires now."),
         (8.6, "The handoff reaches the crossing camera: PREDICTED becomes CONFIRMED."),
