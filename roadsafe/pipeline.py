@@ -82,6 +82,8 @@ class Runner:
         self.speed_est = {c.id: {} for c in self.cameras}
         self.events: List[Event] = []
         self.threat_log: List[dict] = []
+        self.alerts: Dict[str, dict] = {}
+        self.late: List[dict] = []
         self.alert: Optional[dict] = None
         self._published: Dict[int, str] = {}
         self.pedestrian_counts: Dict[str, int] = {}
@@ -209,7 +211,7 @@ class Runner:
             self._published[tr.track_id] = th.threat_id
             eta = None
             if cam.alert_station is not None and tr.speed_mps:
-                eta = (cam.alert_station - tr.station) / tr.speed_mps
+                eta = (float(crossing) - tr.station) / tr.speed_mps
             self.threat_log.append({
                 "t": t, "threat_id": th.threat_id, "track": tr.track_id,
                 "camera": cam.id, "reason": tr.rogue_reason,
@@ -217,6 +219,29 @@ class Runner:
             })
             self._event(t, "THREAT",
                         f"{cam.id} track {tr.track_id}: {tr.rogue_reason} at {tr.station:.0f} m")
+            self._predict_alert(cam, tr, t, th.threat_id)
+
+    def _predict_alert(self, cam: CameraConfig, tr: Track, t: float, threat_id: str) -> None:
+        """Fire the crossing alert from the upstream camera, on prediction."""
+        crossing = cam.alert_station if cam.alert_station is not None else self.alert_cfg.get("station")
+        if crossing is None or not tr.speed_mps or tr.speed_mps < 3.0:
+            return
+        existing = self.alerts.get(threat_id)
+        if existing and existing.get("active"):
+            return
+        if sum(1 for a in self.alerts.values() if a.get("active")) >= int(self.alert_cfg.get("max_concurrent", 2)):
+            return
+        eta = (float(crossing) - tr.station) / tr.speed_mps
+        max_lead = float(self.alert_cfg.get("max_lead_s", 12.0))
+        max_offset = float(self.alert_cfg.get("max_offset_m", 7.0))
+        if not (0.5 <= eta <= max_lead):
+            return
+        if abs(tr.offset) > max_offset:
+            return
+        self._start_alert(t, cam, tr, threat_id, source="upstream prediction", eta=eta)
+        self._event(t, "PREDICT",
+                    f"alert raised from {cam.id} on prediction, ETA {eta:.1f}s "
+                    f"({tr.speed_kmh:.0f} km/h, {float(crossing) - tr.station:.0f} m to the crossing)")
 
     def _match(self, cam: CameraConfig, tracks: Sequence[Track], t: float) -> None:
         for tr in tracks:
@@ -230,17 +255,33 @@ class Runner:
                 f"{m.threat_id} re-identified at {cam.id} track {tr.track_id} "
                 f"(appearance {m.appearance:.2f}, {m.latency_s:.1f}s after upstream)",
             )
-            if self.alert_cfg.get("on_handoff", True):
-                self._start_alert(t, cam, tr, m.threat_id, source="handoff")
+            existing = self.alerts.get(m.threat_id)
+            if existing and existing.get("active"):
+                existing["confirmed"] = True
+                existing["confirm_t"] = t
+                existing["track"] = tr.track_id
+                existing["source"] = "upstream prediction, confirmed by handoff"
+                self._event(t, "CONFIRM", f"{m.threat_id} confirmed at {cam.id} track {tr.track_id}")
+            elif self.alert_cfg.get("alert_on_handoff_only", False):
+                self._start_alert(t, cam, tr, m.threat_id, source="handoff", confirmed=True)
+            else:
+                eta = None
+                if cam.alert_station is not None and tr.speed_mps and tr.speed_mps > 0.5:
+                    eta = max(0.0, (cam.alert_station - tr.station) / tr.speed_mps)
+                self.late.append({"t": t, "threat_id": m.threat_id, "eta": eta})
+                self._event(t, "LATE",
+                            f"{m.threat_id} only reached {cam.id} with "
+                            f"{(eta or 0):.1f}s to spare - too late to warn anyone")
 
-    def _start_alert(self, t: float, cam: CameraConfig, tr: Track, threat_id: str, source: str) -> None:
-        eta = None
-        if cam.alert_station is not None and tr.speed_mps and tr.speed_mps > 0.5:
+    def _start_alert(self, t: float, cam: CameraConfig, tr: Track, threat_id: str,
+                     source: str, eta: Optional[float] = None, confirmed: bool = False) -> None:
+        if eta is None and cam.alert_station is not None and tr.speed_mps and tr.speed_mps > 0.5:
             eta = max(0.0, (cam.alert_station - tr.station) / tr.speed_mps)
-        self.alert = {
+        self.alerts[threat_id] = {
             "active": True, "start": t, "end": t + float(self.alert_cfg.get("hold_s", 6.0)),
             "camera": cam.id, "track": tr.track_id, "threat_id": threat_id,
             "speed_kmh": tr.speed_kmh, "eta": eta, "source": source,
+            "confirmed": confirmed, "eta_at_fire": eta, "lead_s": None,
             "pedestrians": self.pedestrian_counts.get(cam.id, 0),
             "text": "VEHICLE APPROACHING CROSSING",
         }
@@ -249,8 +290,27 @@ class Runner:
                     + (f", ETA {eta:.1f}s" if eta is not None else ""))
 
     def _update_alert(self, state: FrameState, t: float) -> None:
-        if self.alert and t > self.alert["end"]:
-            self.alert = dict(self.alert, active=False)
+        for tid, al in list(self.alerts.items()):
+            if not al.get("active"):
+                continue
+            if al.get("lead_s") is None:
+                for cid, info in state.cameras.items():
+                    cam = info.get("config")
+                    if cam is None or cam.alert_station is None:
+                        continue
+                    for tr in info.get("tracks", []):
+                        band = float(self.alert_cfg.get("lead_band_m", 6.0))
+                        if tr.matched_threat == tid and tr.station >= cam.alert_station - band:
+                            lead = t - al["start"]
+                            al["lead_s"] = lead
+                            self._event(t, "CROSSING",
+                                        f"{tid} reached the crossing {lead:.1f}s after the alert")
+                            break
+            if t > al["end"]:
+                al["active"] = False
+        active = [a for a in self.alerts.values() if a.get("active")]
+        active.sort(key=lambda a: (a.get("eta") if a.get("eta") is not None else 99))
+        self.alert = active[0] if active else None
         if self.alert:
             self.alert["pedestrians"] = self.pedestrian_counts.get(self.alert["camera"], 0)
 

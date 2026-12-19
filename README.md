@@ -33,7 +33,10 @@ Two camera nodes over one stretch of road:
   on a calibrated road axis, and tests two rules: wrong way, and speed above the configured
   limit.
 * When a rule fires, the node publishes a **threat**: class, appearance signature, position
-  along the road in metres, speed, and the time.
+  along the road in metres, speed, and the time. The same node raises the crossing alert
+  immediately, on prediction: it knows the distance to the crossing and the vehicle's speed,
+  so the warning goes out while the vehicle is still 85-100 m away, about five seconds out.
+  The handoff then **confirms** that warning and keeps it attached to the right vehicle.
 * **Downstream node (CAM-2)**, which covers the pedestrian crossing, predicts where that
   vehicle should appear and when, and re-identifies it when it does. On a match the
   pedestrian alert fires: a full-width banner on the console, a signal board at the crossing,
@@ -65,8 +68,11 @@ video source -> detector (YOLOX-S, ONNX) -> per-camera tracker -> road-axis proj
   predicted arrival window. The downstream node accepts a match when the appearance
   similarity is above the threshold, the vehicle is at least 5 m further along the road than
   it was when published, and it arrives within 0.4-8 s of the prediction.
-* **Alert.** Fires on a confirmed handoff, with the measured speed, the ETA to the crossing
-  line, and the number of pedestrians currently in the zone.
+* **Alert.** Fires on prediction from the upstream camera, with the measured speed and the
+  ETA to the crossing line, and the number of pedestrians currently in the zone. The handoff
+  upgrades it from PREDICTED to CONFIRMED. A threat that is only seen for the first time at
+  the crossing is logged as a late confirmation and does not raise a warning, because a
+  warning with half a second of lead is not a warning.
 
 ## 4. Setup and run
 
@@ -110,8 +116,12 @@ What the demo shows, on real footage:
 
 * vehicles detected and tracked in both cameras, with live speed in km/h;
 * a threat published by the upstream camera with the rule that fired;
-* the same vehicle re-identified at the downstream camera after the blind gap;
-* the pedestrian alert firing before the vehicle reaches the crossing line, with an ETA.
+* the pedestrian alert raised on prediction while the vehicle is still ~85 m upstream;
+* the same vehicle re-identified at the downstream camera after the blind gap, which
+  upgrades the alert from PREDICTED to CONFIRMED;
+* the measured lead time: from the alert firing to the vehicle reaching the crossing line.
+  In the 300-334 s window: TH-002 alert at ETA 5.0 s, confirmed 3.9 s later, crossed 4.7 s
+  after the alert. TH-005 alert at ETA 7.2 s, confirmed 2.4 s later.
 
 **Limits, stated plainly.**
 
@@ -124,8 +134,9 @@ What the demo shows, on real footage:
    against through-traffic speeds. Expect ±20%. Treat the km/h as indicative; a real
    deployment would survey the calibration points or take the camera's calibration from the
    traffic authority. Wrong-way detection does not depend on this calibration.
-3. **Demo threshold.** The demo sets the limit at 25 km/h to exercise the rule on a road whose
-   traffic is calmer than that number. It is a config value, not a claim about the road.
+3. **Demo threshold.** The demo sets the limit at 45 km/h, which is close to how this road
+   actually runs, so the alerts you see are genuine outliers rather than everything. It is a
+   config value, not a claim about the road's posted limit.
 4. **Night, rain, glare.** Untested. The footage is dry daylight. Low-light detection on this
    model degrades sharply and the appearance histogram is far weaker under headlights.
 5. **Occlusion.** A vehicle hidden behind a bus or a truck for more than 8 frames loses its

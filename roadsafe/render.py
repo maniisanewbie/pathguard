@@ -203,7 +203,9 @@ class Renderer:
             flash = int(t * 4) % 2 == 0
             bg = (40, 40, 200) if flash else (70, 30, 150)
             cv2.rectangle(canvas, (16, y0), (W - 16, y1), bg, -1)
+            state_txt = "CONFIRMED" if alert.get("confirmed") else "PREDICTED"
             self._text(canvas, "PEDESTRIAN ALERT", (40, y0 + 34), 0.95, (255, 255, 255), 2)
+            self._text(canvas, state_txt, (330, y0 + 34), 0.6, (255, 255, 255), 1)
             parts = []
             if alert.get("speed_kmh"):
                 parts.append(f"{alert['speed_kmh']:.0f} km/h")
@@ -211,8 +213,10 @@ class Renderer:
                 parts.append(f"ETA {alert['eta']:.1f} s")
             parts.append(f"{alert.get('pedestrians', 0)} pedestrian(s) in zone")
             parts.append(f"{alert.get('camera')} track {alert.get('track')}")
+            if alert.get("lead_s") is not None:
+                parts.append(f"crossed {alert['lead_s']:.1f}s after alert")
             self._text(canvas, "   ".join(parts), (40, y0 + 62), 0.55, (255, 255, 255), 1)
-            self._text(canvas, f"threat {alert.get('threat_id')} confirmed by handoff", (700, y0 + 62), 0.45, (255, 220, 220), 1)
+            self._text(canvas, f"threat {alert.get('threat_id')} - {alert.get('source','')}", (700, y0 + 62), 0.45, (255, 220, 220), 1)
         else:
             cv2.rectangle(canvas, (16, y0), (W - 16, y1), (28, 28, 28), -1)
             self._text(canvas, "SYSTEM ARMED", (40, y0 + 34), 0.8, (120, 200, 120), 2)

@@ -93,3 +93,20 @@ latency 5.6-6.7 s, appearance similarity 0.70-0.89. Each alert carries the
 matched vehicle's speed and ETA. Still to verify before this counts: that each
 matched track is the same vehicle that raised the threat, checked by eye on
 the rendered frames.
+
+## Lead time fixed, 13:55
+The alert no longer waits for the handoff. The upstream camera raises it on
+prediction, using its own distance-to-crossing and speed; the handoff then
+confirms it and keeps it attached to the right vehicle. A threat first seen at
+the crossing is logged as LATE and raises no warning.
+
+Measured on the 300-334 s window:
+  TH-002  alert at ETA 5.0 s, confirmed 3.9 s later, crossed 4.7 s after the alert
+  TH-005  alert at ETA 7.2 s, confirmed 2.4 s later
+Both above the 3 s target, and no 0.6 s warnings in the run.
+
+Still open: the lane-crossing gate (does the predicted path actually cross
+people) is configured loose because the 1-D axis calibration cannot separate
+lanes yet; the axis also sits left of the through-lane centre, so vehicle
+offsets read 30-70 m instead of a few metres. That needs a real lane model
+before the gate can be trusted.

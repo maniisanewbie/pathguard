@@ -70,7 +70,7 @@
     "expected_direction": 1
   },
   "limits": {
-    "speed_kmh": 30,
+    "speed_kmh": 45,
     "tolerance_kmh": 5,
     "wrong_way_seconds": 0.8,
     "min_speed_kmh": 8
@@ -82,8 +82,12 @@
   },
   "alert": {
     "station": 236,
-    "hold_s": 6,
-    "on_handoff": true
+    "hold_s": 10,
+    "on_handoff": true,
+    "max_lead_s": 14,
+    "max_offset_m": 120,
+    "max_concurrent": 2,
+    "lead_band_m": 6.0
   },
   "cameras": [
     {

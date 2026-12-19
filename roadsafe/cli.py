@@ -109,6 +109,7 @@ def run(args: argparse.Namespace) -> None:
         "alerts": alerts,
         "handoffs": handoffs,
         "threats": runner.threat_log,
+        "late_confirmations": runner.late,
         "config": args.config,
         "source": src,
         "seconds": args.seconds,
