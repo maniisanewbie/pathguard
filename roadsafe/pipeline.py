@@ -83,7 +83,7 @@ class Runner:
         self.events: List[Event] = []
         self.threat_log: List[dict] = []
         self.alert: Optional[dict] = None
-        self._published: set = set()
+        self._published: Dict[int, str] = {}
         self.pedestrian_counts: Dict[str, int] = {}
         self._caps: Dict[str, cv2.VideoCapture] = {}
         self.fps = float(config.get("fps", 30))
@@ -196,14 +196,17 @@ class Runner:
 
     def _publish(self, cam: CameraConfig, tracks: Sequence[Track], t: float) -> None:
         for tr in tracks:
-            if not tr.rogue or tr.track_id in self._published:
+            if not tr.rogue:
+                continue
+            if tr.track_id in self._published:
+                self.bus.refresh(self._published[tr.track_id], tr, t)
                 continue
             if cam.publish_station is not None and tr.station < cam.publish_station:
                 continue
             if cam.publish_station_max is not None and tr.station > cam.publish_station_max:
                 continue
             th = self.bus.publish(cam.id, tr, t)
-            self._published.add(tr.track_id)
+            self._published[tr.track_id] = th.threat_id
             eta = None
             if cam.alert_station is not None and tr.speed_mps:
                 eta = (cam.alert_station - tr.station) / tr.speed_mps

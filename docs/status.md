@@ -62,3 +62,18 @@ gate. The next version should either
       only as a tie-breaker.
 (b) is what the OSNet re-identification model was for; its download is still
 blocked (see above), so (a) is the cheaper next step.
+
+## Second diagnostic, 13:34
+With rolling re-prediction, a 22 m arrival window and a 70% speed tolerance,
+still zero handoffs from 9 published threats. That rules out the gates as the
+cause: the threatened vehicles are simply never tracked in the downstream
+camera at all.
+
+So the geometry is wrong, not the matcher. The most likely explanation is that
+the two crops are not on the same corridor: vehicles leave the upstream crop
+and do not reappear inside the downstream crop where the road axis says they
+should. Before any more matching work, draw both crops and the road axis on a
+full frame and follow three vehicles by eye from one crop to the other.
+
+That is the first job next run, and it is cheap: one annotated still, not a
+render.

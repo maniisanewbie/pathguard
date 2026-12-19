@@ -76,9 +76,9 @@
     "min_speed_kmh": 8
   },
   "handoff": {
-    "max_age_s": 8,
+    "max_age_s": 12,
     "min_appearance": 0.0,
-    "max_station_error_m": 12
+    "max_station_error_m": 22
   },
   "alert": {
     "station": 236,

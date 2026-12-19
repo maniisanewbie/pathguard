@@ -377,7 +377,7 @@ class HandoffBus:
                 continue
             if tr.speed_mps is None or tr.speed_mps < 4.0:
                 continue
-            if abs(tr.speed_mps - th.speed_mps) > max(3.0, 0.35 * abs(th.speed_mps)):
+            if abs(tr.speed_mps - th.speed_mps) > max(5.0, 0.7 * abs(th.speed_mps)):
                 continue
             if th.class_name != tr.class_name:
                 continue
@@ -399,6 +399,18 @@ class HandoffBus:
             tr.matched_threat = best.threat_id
             self.matches.append(best)
         return best
+
+    def refresh(self, threat_id: str, tr: Track, t: float) -> None:
+        """Re-predict from the latest upstream observation."""
+        th = self.threats.get(threat_id)
+        if th is None:
+            return
+        th.station_m = tr.station
+        th.speed_mps = tr.speed_mps if tr.speed_mps is not None else th.speed_mps
+        th.published_at = t
+        th.expires_at = t + self.max_age_s
+        if tr.signature is not None:
+            th.signature = tr.signature
 
     def prune(self, t: float) -> None:
         self.threats = {k: v for k, v in self.threats.items() if v.expires_at >= t}
