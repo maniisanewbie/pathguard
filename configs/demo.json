@@ -93,17 +93,18 @@
       "crop": [
         560,
         55,
-        480,
-        275
+        430,
+        235
       ],
       "detect_roi": [
-        540,
+        550,
         45,
-        520,
-        300
+        450,
+        255
       ],
       "role": "upstream",
-      "publish_station": 20
+      "publish_station": 25,
+      "publish_station_max": 62
     },
     {
       "id": "CAM-2",
@@ -128,7 +129,8 @@
         260,
         150
       ],
-      "alert_station": 100
+      "alert_station": 100,
+      "match_station_min": 70
     }
   ]
 }

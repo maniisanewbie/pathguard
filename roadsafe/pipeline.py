@@ -28,6 +28,8 @@ class CameraConfig:
     detect_roi: Optional[Tuple[int, int, int, int]] = None
     pedestrian_zone: Optional[Tuple[int, int, int, int]] = None
     publish_station: Optional[float] = None
+    publish_station_max: Optional[float] = None
+    match_station_min: Optional[float] = None
     alert_station: Optional[float] = None
 
 
@@ -198,6 +200,8 @@ class Runner:
                 continue
             if cam.publish_station is not None and tr.station < cam.publish_station:
                 continue
+            if cam.publish_station_max is not None and tr.station > cam.publish_station_max:
+                continue
             th = self.bus.publish(cam.id, tr, t)
             self._published.add(tr.track_id)
             eta = None
@@ -213,6 +217,8 @@ class Runner:
 
     def _match(self, cam: CameraConfig, tracks: Sequence[Track], t: float) -> None:
         for tr in tracks:
+            if cam.match_station_min is not None and tr.station < cam.match_station_min:
+                continue
             m = self.bus.try_match(cam.id, tr, t)
             if m is None:
                 continue

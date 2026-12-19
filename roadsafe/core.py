@@ -373,7 +373,11 @@ class HandoffBus:
                 continue
             if (t - th.published_at) < 0.4:
                 continue
-            if tr.station < th.station_m + 5.0:
+            if tr.station < th.station_m + 10.0:
+                continue
+            if tr.speed_mps is None or tr.speed_mps < 4.0:
+                continue
+            if abs(tr.speed_mps - th.speed_mps) > max(4.0, 0.45 * abs(th.speed_mps)):
                 continue
             if th.class_name != tr.class_name:
                 continue
