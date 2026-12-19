@@ -45,6 +45,11 @@ Two camera nodes over one stretch of road:
   second and a half and has to be re-found. That gap is what makes the handoff real work
   rather than one continuous view being relabelled.
 
+![The console with a live pedestrian alert](docs/img/video_alert.jpg)
+
+*The console, mid-run: the upstream camera has raised the alert on prediction (54 km/h, ETA
+5.7 s, 88 m from the crossing) and the handoff has not yet confirmed it.*
+
 ## 3. How it works
 
 ```
@@ -174,8 +179,9 @@ What the demo shows, on real footage:
   the video is the real console; nothing is mocked up for the recording.
 * Live console: `python -m roadsafe.cli dashboard`, then http://127.0.0.1:8000
 * Idea submission: the Theme 2 idea document filed with the entry.
-* Evidence images: `docs/img/` (the corridor and calibration check, the console with a live
-  alert, and the identity check that shows the handoff is a position match, not identity).
+* Evidence images in `docs/img/`: the corridor and calibration check (`corridor.jpg`), the
+  console with a live alert (`video_alert.jpg`), and the identity check that shows the handoff
+  is a position match and not identity (`handoff_identity_check.jpg`).
 
 ## 8. Who built what
 
