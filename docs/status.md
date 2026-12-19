@@ -41,3 +41,24 @@ surveyed.
    (2022.3/2023.0, FP16/FP32). A different source is needed before the
    appearance gate can be turned back on.
 4. Render a 60-90 s demo only when the alert fires on the correct vehicle.
+
+## Diagnostic run, 13:32
+Instrumented the matcher over 300-380 s. Result:
+
+    t=311.5  TH-001  threat station 151, speed 9.8 m/s
+             CAM-2 #12 station 208, speed 3.0 m/s, predicted 152, error 56 m
+
+The gate is behaving as written; the prediction is what fails. Constant-speed
+extrapolation from the publish point puts the vehicle at station ~152 when the
+only downstream track is already at 208. The real vehicle is still crossing
+the junction (or stopped at the signal), so it arrives far later than the
+fixed ETA predicts, and by then the threat has expired.
+
+Conclusion: at a signalised junction a fixed-speed ETA is the wrong handoff
+gate. The next version should either
+  (a) keep the threat alive while the upstream track is still visible and
+      re-predict from the latest observed speed, or
+  (b) match on appearance identity with a wide time window, using position
+      only as a tie-breaker.
+(b) is what the OSNet re-identification model was for; its download is still
+blocked (see above), so (a) is the cheaper next step.
