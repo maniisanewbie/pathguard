@@ -106,7 +106,7 @@ class TestHandoff(unittest.TestCase):
         th = bus.publish("CAM-1", up, 0.0)
 
         down = Track(track_id=99, class_name="car", box=(0, 0, 10, 10), t=3.0)
-        down.station, down.signature = 20.0 + 12.0 * 3.0, self._sig(1)
+        down.station, down.signature, down.speed_mps = 20.0 + 12.0 * 3.0, self._sig(1), 12.0
         m = bus.try_match("CAM-2", down, 3.0)
         self.assertIsNotNone(m)
         self.assertEqual(m.threat_id, th.threat_id)
@@ -118,7 +118,7 @@ class TestHandoff(unittest.TestCase):
         up.station, up.speed_mps, up.signature = 20.0, 12.0, self._sig(1)
         bus.publish("CAM-1", up, 0.0)
         down = Track(track_id=99, class_name="car", box=(0, 0, 10, 10), t=3.0)
-        down.station, down.signature = 56.0, self._sig(2)
+        down.station, down.signature, down.speed_mps = 56.0, self._sig(2), 12.0
         self.assertIsNone(bus.try_match("CAM-2", down, 3.0))
 
     def test_rejects_same_camera(self):
@@ -127,7 +127,7 @@ class TestHandoff(unittest.TestCase):
         up.station, up.speed_mps, up.signature = 20.0, 12.0, self._sig(1)
         bus.publish("CAM-1", up, 0.0)
         same = Track(track_id=8, class_name="car", box=(0, 0, 10, 10), t=3.0)
-        same.station, same.signature = 56.0, self._sig(1)
+        same.station, same.signature, same.speed_mps = 56.0, self._sig(1), 12.0
         self.assertIsNone(bus.try_match("CAM-1", same, 3.0))
 
 

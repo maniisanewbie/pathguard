@@ -252,8 +252,8 @@ class Runner:
                 continue
             self._event(
                 t, "HANDOFF",
-                f"{m.threat_id} re-identified at {cam.id} track {tr.track_id} "
-                f"(appearance {m.appearance:.2f}, {m.latency_s:.1f}s after upstream)",
+                f"{m.threat_id} position-matched at {cam.id} track {tr.track_id} "
+                f"({m.latency_s:.1f}s after upstream, appearance {m.appearance:.2f} - not identity)",
             )
             existing = self.alerts.get(m.threat_id)
             if existing and existing.get("active"):

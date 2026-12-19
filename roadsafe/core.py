@@ -248,10 +248,20 @@ def appearance_signature(frame: np.ndarray, box: Sequence[float]) -> np.ndarray:
     if x2 - x1 < 4 or y2 - y1 < 4:
         return np.zeros(8 * 8, dtype=np.float32)
     patch = frame[y1:y2, x1:x2]
+    ph, pw = patch.shape[:2]
+    cy0, cy1 = int(ph * 0.15), max(int(ph * 0.85), int(ph * 0.15) + 1)
+    cx0, cx1 = int(pw * 0.15), max(int(pw * 0.85), int(pw * 0.15) + 1)
+    patch = patch[cy0:cy1, cx0:cx1]
+    if patch.size == 0:
+        return np.zeros(8 * 8 + 8 + 3, dtype=np.float32)
     hsv = cv2.cvtColor(patch, cv2.COLOR_BGR2HSV)
-    hist = cv2.calcHist([hsv], [0, 1], None, [8, 8], [0, 180, 0, 256]).astype(np.float32)
-    hist = hist / (np.linalg.norm(hist) + 1e-6)
-    return hist.flatten()
+    hist_hs = cv2.calcHist([hsv], [0, 1], None, [8, 8], [0, 180, 0, 256]).astype(np.float32)
+    hist_hs /= (np.linalg.norm(hist_hs) + 1e-6)
+    hist_v = cv2.calcHist([hsv], [2], None, [8], [0, 256]).astype(np.float32)
+    hist_v /= (np.linalg.norm(hist_v) + 1e-6)
+    mean_bgr = patch.reshape(-1, 3).mean(axis=0) / 255.0
+    sig = np.concatenate([hist_hs.flatten(), 1.5 * hist_v.flatten(), 2.0 * mean_bgr])
+    return (sig / (np.linalg.norm(sig) + 1e-6)).astype(np.float32)
 
 
 def signature_similarity(a: Optional[np.ndarray], b: Optional[np.ndarray]) -> float:
@@ -388,7 +398,9 @@ class HandoffBus:
             if err > self.max_station_error_m:
                 continue
             sim = signature_similarity(th.signature, tr.signature)
-            score = 0.7 * max(0.0, 1.0 - err / self.max_station_error_m) + 0.3 * sim
+            if sim < self.min_appearance:
+                continue
+            score = 0.55 * max(0.0, 1.0 - err / self.max_station_error_m) + 0.45 * sim
             if best is None or score > best.score:
                 best = HandoffMatch(
                     threat_id=tid, downstream_camera=camera_id,

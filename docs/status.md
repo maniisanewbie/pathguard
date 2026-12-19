@@ -110,3 +110,15 @@ people) is configured loose because the 1-D axis calibration cannot separate
 lanes yet; the axis also sits left of the through-lane centre, so vehicle
 offsets read 30-70 m instead of a few metres. That needs a real lane model
 before the gate can be trusted.
+
+## Identity check, 13:59 - the match is not identity
+Cut the crops of the upstream threat vehicle and the downstream matched vehicle
+and compared them by eye: CAM-1 #15 was a dark pickup, CAM-2 #37 a dark sedan.
+Different vehicles. An earlier pair was a dark car matched to a white car with
+0.89 similarity, which is what exposed the histogram as too weak.
+
+So the handoff is a position-and-timing match, not re-identification. It is
+still useful - a vehicle consistent with the threat does arrive where and when
+predicted, and that is what keeps the alert attached to a live track - but it
+must not be described as re-identification. Event text, JSON field
+(identity_verified: false) and README now say so.

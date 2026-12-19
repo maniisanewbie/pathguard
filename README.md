@@ -117,8 +117,13 @@ What the demo shows, on real footage:
 * vehicles detected and tracked in both cameras, with live speed in km/h;
 * a threat published by the upstream camera with the rule that fired;
 * the pedestrian alert raised on prediction while the vehicle is still ~85 m upstream;
-* the same vehicle re-identified at the downstream camera after the blind gap, which
-  upgrades the alert from PREDICTED to CONFIRMED;
+* a **position match** at the downstream camera after the blind gap, which upgrades the alert
+  from PREDICTED to CONFIRMED. This is a match on predicted position, arrival time and speed,
+  not on identity: checked by eye on the rendered frames, the matched vehicle is not always
+  the same one that raised the threat. Appearance re-identification is implemented and gated,
+  but it does not yet discriminate between two dark vehicles seen at very different scales.
+  Treat the confirmation as "a vehicle consistent with the threat arrived where and when
+  predicted", and say so out loud in the video;
 * the measured lead time: from the alert firing to the vehicle reaching the crossing line.
   In the 300-334 s window: TH-002 alert at ETA 5.0 s, confirmed 3.9 s later, crossed 4.7 s
   after the alert. TH-005 alert at ETA 7.2 s, confirmed 2.4 s later.
