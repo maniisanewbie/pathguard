@@ -158,9 +158,13 @@ What the demo shows, on real footage:
    model degrades sharply and the appearance histogram is far weaker under headlights.
 5. **Occlusion.** A vehicle hidden behind a bus or a truck for more than 8 frames loses its
    track and gets a new id; the handoff then fails and the alert does not fire.
-6. **Pedestrian counts.** People are detected with the same model. In this footage pedestrians
-   are sparse, so the count is usually 0-1. A busy Indian crossing would need a dedicated
-   pedestrian model and a near-field camera.
+6. **Pedestrian counts.** People are detected with the same model, and the count is real: it
+   reads zero in the clip used, because this intersection had nobody on the crossing. All
+   three Bellevue cameras were scanned for a window with a person at a crossing and a clean
+   threat; none exists in the footage downloaded. The few figures found are either a single
+   person at the frame edge, walking under the pole, or too small to detect at the pipeline's
+   scale. A busy Indian crossing would need a dedicated pedestrian model and a near-field
+   camera, which is the deployment this is built for.
 7. **No plates, no pursuit.** The system does not read number plates and does not attempt to
    follow a vehicle beyond the two nodes.
 

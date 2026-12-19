@@ -148,3 +148,12 @@ Conclusion: these are suburban US cameras at midday and they are quiet. The one
 candidate worth a proper look is Newport around 2880-2960 s: check that the
 person sits inside the crossing band and that a clean threat fires in the same
 window. Otherwise the current clip stands, with the zero stated on screen.
+
+## Newport window tested, 16:20 - stop
+2880-2960 s at Newport: zero pedestrians inside the crossing band. A denser scan of
+2860-3020 s found one person, at t=2954, position (435, 694) - the bottom row of the
+frame again. The only threat events there were wrong-way calls on turning vehicles.
+
+So no camera in this dataset gives a pedestrian standing at a crossing at a moment
+with a clean threat. Per the instruction, the Eastgate clip ships with the zero
+stated on screen.
