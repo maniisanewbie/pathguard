@@ -175,8 +175,8 @@ What the demo shows, on real footage:
 
 ## 7. Demo and pitch links
 
-* Demo video: `out/demo.mp4`, generated locally by the command in section 4. The console in
-  the video is the real console; nothing is mocked up for the recording.
+* Demo video: [`docs/media/demo.mp4`](docs/media/demo.mp4), 2 minutes, built from the real
+  console frames by `scripts/build_demo.py`. Nothing in it is mocked up.
 * Live console: `python -m roadsafe.cli dashboard`, then http://127.0.0.1:8000
 * Idea submission: the Theme 2 idea document filed with the entry.
 * Evidence images in `docs/img/`: the corridor and calibration check (`corridor.jpg`), the
