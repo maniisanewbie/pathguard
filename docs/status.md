@@ -129,3 +129,22 @@ the console frames of a real run. Structure follows the organiser's brief: 0:00-
 the problem on real footage, 0:20-1:00 the console with the alert firing and the
 blind gap visible, 1:00-1:30 the four stages, 1:30-2:00 measured impact and limits.
 Alarm audio is muxed in at the alert moments.
+
+## Pedestrian search across the Bellevue cameras, 16:18
+The demo needs real people in the crossing zone, so all three downloaded cameras
+were scanned for person detections:
+
+- 150th Ave NE / Eastgate (the current demo camera): people at only 7 moments in
+  the hour. Near the near-side corner, one figure at 31.5-32.5 min, about 15 px
+  at the detector's scale, not detected by the pipeline. Windows 300-340,
+  750-790 and 1860-1920 tested end to end: 0, 1-2 and 0 people in the zone.
+- 116th Ave NE / NE 12th (109 s file): 29 seconds contain a person, but almost
+  every one is at y=719, the last row of the frame - people walking directly
+  under the camera, not on a crossing.
+- 150th / Newport Way (1 hour): one person in the sampled frames, at t=2925 s,
+  position (344, 322), in the lower-left near the marked crossing.
+
+Conclusion: these are suburban US cameras at midday and they are quiet. The one
+candidate worth a proper look is Newport around 2880-2960 s: check that the
+person sits inside the crossing band and that a clean threat fires in the same
+window. Otherwise the current clip stands, with the zero stated on screen.
