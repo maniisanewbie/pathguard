@@ -154,9 +154,12 @@ What the demo shows, on real footage:
 
 ## 7. Demo and pitch links
 
-* Demo video: `out/demo.mp4` (generated locally by the command above).
-* Idea submission: `../idea-document.pdf` (the Theme 2 submission document).
-* Repository: this repository.
+* Demo video: `out/demo.mp4`, generated locally by the command in section 4. The console in
+  the video is the real console; nothing is mocked up for the recording.
+* Live console: `python -m roadsafe.cli dashboard`, then http://127.0.0.1:8000
+* Idea submission: the Theme 2 idea document filed with the entry.
+* Evidence images: `docs/img/` (the corridor and calibration check, the console with a live
+  alert, and the identity check that shows the handoff is a position match, not identity).
 
 ## 8. Who built what
 
