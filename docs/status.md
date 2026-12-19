@@ -1,0 +1,43 @@
+# Build status, 19 Dec 13:30 IST
+
+## Working
+- Detection: YOLOX-S ONNX through onnxruntime, 0.29 s/frame on one CPU core.
+- Per-camera tracking with ids, speed in km/h on the calibrated road axis.
+- Rules: speeding and wrong-way both fire on real traffic.
+- Console: two camera panels, blind-gap corridor map, threat/crossing lines,
+  pedestrian count, alert banner. Alert audio mixed into the rendered MP4.
+- 15 unit tests pass.
+
+## Calibration as it stands
+Road axis (image points, stations in metres):
+[[905,95]=0, [865,155]=48, [815,215]=92, [765,275]=133, [715,335]=172,
+ [670,395]=200, [635,455]=216, [610,520]=227, [592,590]=234, [578,665]=239,
+ [570,715]=244]
+
+Upstream camera speeds now read 35-50 km/h, which is plausible for this
+arterial. The near-field segments were scaled up so the downstream camera
+reads comparable speeds for the same traffic; that scaling is estimated, not
+surveyed.
+
+## Not working yet
+- Handoff: with the motion-model gate (arrival within 12 m of prediction,
+  >= 0.8 s latency, >= 15 m of progress, speed agreement within 35%) no
+  handoff fires in the 300-330 s window, although 9 threats are published.
+  Two candidate causes, not yet separated:
+    a) vehicles are published at station ~150 and must reach 190-244; if they
+       slow or stop at the junction the prediction misses by more than 12 m;
+    b) the two cameras' speed scales still disagree for the same vehicle, so
+       the speed-agreement gate rejects the true match.
+  Next diagnostic: log, for each published threat, every downstream track's
+  station, predicted station and error for 10 s after publication. That
+  separates (a) from (b) in one run.
+
+## Next steps, in order
+1. Run the diagnostic above and fix whichever cause it shows.
+2. Adopt ByteTrack (`pip install trackers==2.7.1`, imports cleanly) for
+   identity through the zone edge.
+3. Vehicle re-identification: the Open Model Zoo vehicle-reid-0001 download
+   returns a 1 KB HTML page, not a model, from every URL tried
+   (2022.3/2023.0, FP16/FP32). A different source is needed before the
+   appearance gate can be turned back on.
+4. Render a 60-90 s demo only when the alert fires on the correct vehicle.

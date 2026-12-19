@@ -371,24 +371,23 @@ class HandoffBus:
         for tid, th in self.threats.items():
             if th.camera_id == camera_id or t > th.expires_at:
                 continue
-            if (t - th.published_at) < 0.4:
+            if (t - th.published_at) < 0.8:
                 continue
-            if tr.station < th.station_m + 10.0:
+            if tr.station < th.station_m + 15.0:
                 continue
             if tr.speed_mps is None or tr.speed_mps < 4.0:
                 continue
-            if abs(tr.speed_mps - th.speed_mps) > max(4.0, 0.45 * abs(th.speed_mps)):
+            if abs(tr.speed_mps - th.speed_mps) > max(3.0, 0.35 * abs(th.speed_mps)):
                 continue
             if th.class_name != tr.class_name:
                 continue
             expected = th.expected_station(t)
             err = abs(expected - tr.station)
+            # motion-model gate: the vehicle must arrive where and when it was predicted
             if err > self.max_station_error_m:
                 continue
             sim = signature_similarity(th.signature, tr.signature)
-            if sim < self.min_appearance:
-                continue
-            score = 0.65 * sim + 0.35 * max(0.0, 1.0 - err / self.max_station_error_m)
+            score = 0.7 * max(0.0, 1.0 - err / self.max_station_error_m) + 0.3 * sim
             if best is None or score > best.score:
                 best = HandoffMatch(
                     threat_id=tid, downstream_camera=camera_id,

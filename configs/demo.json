@@ -56,32 +56,32 @@
     ],
     "stations": [
       0,
-      21,
-      40,
-      58,
-      75,
-      87,
-      96,
-      102,
-      106,
-      109,
-      112
+      48,
+      92,
+      133,
+      172,
+      200,
+      216,
+      227,
+      234,
+      239,
+      244
     ],
     "expected_direction": 1
   },
   "limits": {
-    "speed_kmh": 25,
+    "speed_kmh": 30,
     "tolerance_kmh": 5,
     "wrong_way_seconds": 0.8,
     "min_speed_kmh": 8
   },
   "handoff": {
     "max_age_s": 8,
-    "min_appearance": 0.35,
-    "max_station_error_m": 40
+    "min_appearance": 0.0,
+    "max_station_error_m": 12
   },
   "alert": {
-    "station": 100,
+    "station": 236,
     "hold_s": 6,
     "on_handoff": true
   },
@@ -103,8 +103,8 @@
         255
       ],
       "role": "upstream",
-      "publish_station": 25,
-      "publish_station_max": 62
+      "publish_station": 30,
+      "publish_station_max": 160
     },
     {
       "id": "CAM-2",
@@ -129,8 +129,8 @@
         260,
         150
       ],
-      "alert_station": 100,
-      "match_station_min": 70
+      "alert_station": 236,
+      "match_station_min": 190
     }
   ]
 }
