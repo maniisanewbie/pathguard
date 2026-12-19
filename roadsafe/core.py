@@ -54,6 +54,7 @@ class RoadAxis:
         """
         p = np.array([x, y], dtype=np.float64)
         best = (1e18, 0.0, 0.0)
+        best_i = 0
         for i in range(len(self.points) - 1):
             a = self.points[i]
             b = self.points[i + 1]
@@ -67,13 +68,14 @@ class RoadAxis:
                 cross = float(ab[0] * (p - a)[1] - ab[1] * (p - a)[0])
                 side = 1.0 if cross > 0 else -1.0
                 best = (d, along, side * d)
+                best_i = i
         dist_px, along_px, offset_px = best
         if self.stations is not None:
-            i = int(np.searchsorted(self.cum, along_px, side="right") - 1)
-            i = max(0, min(i, len(self.points) - 2))
+            i = best_i
+            seg_m_per_px = (self.stations[i + 1] - self.stations[i]) / max(self.seg_len[i], 1e-9)
             t = (along_px - self.cum[i]) / max(self.seg_len[i], 1e-9)
             station = self.stations[i] + t * (self.stations[i + 1] - self.stations[i])
-            return float(station), offset_px * self.metres_per_px
+            return float(station), offset_px * seg_m_per_px
         return along_px * self.metres_per_px, offset_px * self.metres_per_px
 
     def point_at(self, station_m: float) -> Tuple[float, float]:

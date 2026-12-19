@@ -111,10 +111,10 @@ def main() -> None:
     console_iter = frame_iter(args.console, 0, 40)
     console_text = [
         (0.0, "Two cameras on one corridor. The striped band between them is a blind gap."),
-        (2.4, "A vehicle runs 61 km/h in a 45 zone. The upstream camera flags it."),
-        (5.6, "It predicts the crossing 85 m ahead: ETA 5.0 s. The warning fires now."),
+        (2.4, "A vehicle runs 50 km/h in a 45 zone. The upstream camera flags it."),
+        (5.6, "It predicts the crossing 88 m ahead: ETA 6.3 s. The warning fires now."),
         (8.6, "The handoff reaches the crossing camera: PREDICTED becomes CONFIRMED."),
-        (12.0, "The vehicle arrives 4.7 s after the alert, not 0.6 s."),
+        (12.0, "The vehicle arrives 4.8 s after the alert, not 0.6 s."),
         (17.0, "Second vehicle: 7.2 s predicted, 3.7 s measured at the crossing."),
         (23.0, "A threat first seen at the crossing is logged LATE and raises no warning."),
         (29.0, "The pedestrian count is real: this hour of footage had nobody on the crossing."),
@@ -144,7 +144,7 @@ def main() -> None:
 
     # --- 4. measured impact and the limits (30 s) -----------------------
     outro = title_card(
-        ["Measured on this clip", "Lead time 3.7-4.7 s  |  9 threats  |  4 alerts"],
+        ["Measured on this clip", "Lead time 3.7-4.8 s  |  17 threats  |  4 alerts"],
         [
             "Warning fires from the upstream camera, before the handoff completes.",
             "",
