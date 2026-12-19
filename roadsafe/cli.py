@@ -43,6 +43,7 @@ def run(args: argparse.Namespace) -> None:
 
     events: List[dict] = []
     _seen_events = set()
+    _seen_handoffs = set()
     alerts: List[tuple] = []
     handoffs: List[dict] = []
     t0 = time.time()
@@ -76,7 +77,8 @@ def run(args: argparse.Namespace) -> None:
                 alerts.append({"start": a["start"], "end": a["end"], "threat": a["threat_id"],
                                "speed": a.get("speed_kmh"), "eta": a.get("eta")})
         for h in state.handoffs:
-            if not handoffs or handoffs[-1]["threat_id"] != h["threat_id"]:
+            if h["threat_id"] not in _seen_handoffs:
+                _seen_handoffs.add(h["threat_id"])
                 handoffs.append(h)
         idx += 1
         if idx % 25 == 0:

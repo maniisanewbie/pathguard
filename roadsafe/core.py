@@ -317,6 +317,7 @@ class Threat:
     published_at: float
     reason: str
     expires_at: float
+    matched: bool = False
 
     def expected_station(self, t: float) -> float:
         return self.station_m + self.speed_mps * (t - self.published_at)
@@ -369,7 +370,7 @@ class HandoffBus:
             return None
         best: Optional[HandoffMatch] = None
         for tid, th in self.threats.items():
-            if th.camera_id == camera_id or t > th.expires_at:
+            if th.camera_id == camera_id or t > th.expires_at or th.matched:
                 continue
             if (t - th.published_at) < 0.8:
                 continue
@@ -397,6 +398,7 @@ class HandoffBus:
                 )
         if best is not None:
             tr.matched_threat = best.threat_id
+            self.threats[best.threat_id].matched = True
             self.matches.append(best)
         return best
 

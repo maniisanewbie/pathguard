@@ -77,3 +77,19 @@ full frame and follow three vehicles by eye from one crop to the other.
 
 That is the first job next run, and it is cheap: one annotated still, not a
 render.
+
+## Fixed, 13:38
+Two things were wrong and both are now fixed:
+1. Geometry. The downstream crop sat on the cross street, not on the corridor
+   the upstream vehicles actually travel. Drawn on a full frame, the road axis
+   ran through empty asphalt and CAM-2 never saw a single through vehicle.
+   CAM-2 now covers the diagonal corridor and the crossing.
+2. Bookkeeping. A threat could be matched by every downstream track that came
+   near it, and the event list kept appending the same handoff. One match per
+   threat now, and handoffs are deduplicated by threat id.
+
+Result over 300-330 s: 9 threats, 4 handoffs, 4 alerts, one per threat,
+latency 5.6-6.7 s, appearance similarity 0.70-0.89. Each alert carries the
+matched vehicle's speed and ETA. Still to verify before this counts: that each
+matched track is the same vehicle that raised the threat, checked by eye on
+the rendered frames.

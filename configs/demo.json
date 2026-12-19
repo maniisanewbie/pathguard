@@ -111,23 +111,23 @@
       "name": "Eastgate exit - pedestrian crossing",
       "source": "data/bellevue_noon.mp4",
       "crop": [
+        150,
         330,
-        395,
         560,
-        320
+        300
       ],
       "detect_roi": [
+        140,
         320,
-        385,
         580,
-        335
+        315
       ],
       "role": "downstream",
       "pedestrian_zone": [
+        180,
         500,
-        560,
-        260,
-        150
+        300,
+        120
       ],
       "alert_station": 236,
       "match_station_min": 190
