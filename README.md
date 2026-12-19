@@ -1,0 +1,150 @@
+# RoadSafe: multi-camera pedestrian alert
+
+A working proof for **Theme 2 (protecting two-wheeler riders and pedestrians)** of the
+IIT Madras CoERS / PanIIT Road Safety Innovation Challenge 2027.
+
+The idea, in the entrant's words: *an AI system that coordinates multiple traffic cameras to
+alert pedestrians when a rogue vehicle is on the run or when someone is speeding.*
+
+RoadSafe watches a stretch of road through two cameras, tracks every vehicle, measures its
+speed against the road, decides whether it is a threat (wrong way, or speeding), and carries
+that threat forward to the camera that covers the pedestrian crossing so the warning fires
+**before** the vehicle arrives, not after it has passed.
+
+---
+
+## 1. Theme and problem
+
+Theme 2: two-wheeler riders and pedestrians. In India in 2024, two-wheeler occupants were
+46.2% and pedestrians 20.6% of road deaths, and people aged 18-45 were 66.1% of deaths
+(CoERS / MoRTH figures as published on the challenge page).
+
+The problem this addresses is not detection. It is **warning time**. A camera that sees a
+speeding or wrong-way vehicle only where it is standing gives a pedestrian the two or three
+seconds it takes that vehicle to cross the frame. By then the warning is useless. If the
+same vehicle is followed across a network, the crossing can be warned while the vehicle is
+still 100 metres away.
+
+## 2. Solution overview
+
+Two camera nodes over one stretch of road:
+
+* **Upstream node (CAM-1)** detects, tracks and classifies every vehicle, measures its speed
+  on a calibrated road axis, and tests two rules: wrong way, and speed above the configured
+  limit.
+* When a rule fires, the node publishes a **threat**: class, appearance signature, position
+  along the road in metres, speed, and the time.
+* **Downstream node (CAM-2)**, which covers the pedestrian crossing, predicts where that
+  vehicle should appear and when, and re-identifies it when it does. On a match the
+  pedestrian alert fires: a full-width banner on the console, a signal board at the crossing,
+  and an audible alarm.
+* A **blind gap** sits between the two cameras. The vehicle disappears from view for about a
+  second and a half and has to be re-found. That gap is what makes the handoff real work
+  rather than one continuous view being relabelled.
+
+## 3. How it works
+
+```
+video source -> detector (YOLOX-S, ONNX) -> per-camera tracker -> road-axis projection
+             -> speed estimate -> rogue rules -> threat published (upstream)
+                                              -> handoff matcher (downstream) -> alert
+```
+
+* **Detection.** YOLOX-S exported to ONNX, run through onnxruntime on CPU. No torch, no GPU.
+  Vehicles (car, motorcycle, bus, truck, bicycle) and people (person) come out of the same
+  pass.
+* **Tracking.** Per-camera IoU tracker with constant-velocity prediction, so a track survives
+  a missed detection for up to 8 frames.
+* **Calibration.** A polyline down the carriageway with a station in metres at each vertex.
+  Every ground point (bottom-centre of a box) is projected onto that polyline, giving
+  `station_m` and a lateral offset. Speed is the least-squares slope of station against time
+  over a 1.2 s window.
+* **Rules.** Wrong way: motion against the lane direction sustained for 0.8 s above 8 km/h.
+  Speeding: measured speed above the configured limit plus a tolerance.
+* **Handoff.** The threat carries a 64-bin HSV histogram of the vehicle crop plus its
+  predicted arrival window. The downstream node accepts a match when the appearance
+  similarity is above the threshold, the vehicle is at least 5 m further along the road than
+  it was when published, and it arrives within 0.4-8 s of the prediction.
+* **Alert.** Fires on a confirmed handoff, with the measured speed, the ETA to the crossing
+  line, and the number of pedestrians currently in the zone.
+
+## 4. Setup and run
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt          # opencv-python-headless, numpy, onnxruntime
+
+python scripts/fetch_model.py            # 35 MB YOLOX-S ONNX -> models/
+python scripts/fetch_footage.py          # the footage used in the demo -> data/
+
+python -m roadsafe.cli run --config configs/demo.json --out out/demo.mp4 \
+       --start 300 --seconds 60 --fps 10
+
+python -m roadsafe.cli dashboard --config configs/demo.json   # http://127.0.0.1:8000
+```
+
+`run` writes an annotated MP4, with the alert audio mixed in, plus `out/demo_events.json`
+holding every threat, handoff and alert with timestamps.
+
+To point it at two real cameras, give each camera its own `source` (file or RTSP URL) and its
+own calibration. Nothing else changes: the pipeline groups cameras by source and decodes a
+shared feed only once.
+
+## 5. Data and components, with cost
+
+| Item | What | Cost |
+| --- | --- | --- |
+| Footage | Bellevue Traffic Video Dataset, City of Bellevue, WA. Five pole-mounted city traffic cameras, 1280x720 30 fps, September 2017. Published for research use with the city's disclaimer. File used: `Bellevue_150th_Eastgate__2017-09-11_12-08-32.mp4`. | free |
+| Detector | YOLOX-S ONNX, OpenCV Zoo export, Apache-2.0 | free |
+| Runtime | OpenCV DNN / onnxruntime, numpy | free |
+| Hardware | one laptop CPU core is enough; no GPU | none |
+
+**Footage credit:** City of Bellevue, Washington, *Bellevue Traffic Video Dataset*
+(github.com/City-of-Bellevue/TrafficVideoDataset), used under the terms published with the
+dataset. No footage is redistributed in this repository; `scripts/fetch_footage.py`
+downloads it from the publisher.
+
+## 6. Results, including where it fails
+
+What the demo shows, on real footage:
+
+* vehicles detected and tracked in both cameras, with live speed in km/h;
+* a threat published by the upstream camera with the rule that fired;
+* the same vehicle re-identified at the downstream camera after the blind gap;
+* the pedestrian alert firing before the vehicle reaches the crossing line, with an ETA.
+
+**Limits, stated plainly.**
+
+1. **One camera, two zones.** The demo splits one wide fixed view into an upstream and a
+   downstream zone with a real blind gap at the junction between them. It is a simulated
+   camera network on real pixels, not two physical cameras. It proves the tracking, the
+   rules, the handoff logic and the alert path; it does **not** prove cross-camera
+   re-identification in the field, where viewpoint, exposure and background all change.
+2. **Speed calibration is approximate.** The road axis was set from lane geometry and checked
+   against through-traffic speeds. Expect ±20%. Treat the km/h as indicative; a real
+   deployment would survey the calibration points or take the camera's calibration from the
+   traffic authority. Wrong-way detection does not depend on this calibration.
+3. **Demo threshold.** The demo sets the limit at 25 km/h to exercise the rule on a road whose
+   traffic is calmer than that number. It is a config value, not a claim about the road.
+4. **Night, rain, glare.** Untested. The footage is dry daylight. Low-light detection on this
+   model degrades sharply and the appearance histogram is far weaker under headlights.
+5. **Occlusion.** A vehicle hidden behind a bus or a truck for more than 8 frames loses its
+   track and gets a new id; the handoff then fails and the alert does not fire.
+6. **Pedestrian counts.** People are detected with the same model. In this footage pedestrians
+   are sparse, so the count is usually 0-1. A busy Indian crossing would need a dedicated
+   pedestrian model and a near-field camera.
+7. **No plates, no pursuit.** The system does not read number plates and does not attempt to
+   follow a vehicle beyond the two nodes.
+
+## 7. Demo and pitch links
+
+* Demo video: `out/demo.mp4` (generated locally by the command above).
+* Idea submission: `../idea-document.pdf` (the Theme 2 submission document).
+* Repository: this repository.
+
+## 8. Who built what
+
+* Idea: the team.
+* System design, pipeline, calibration, rules, handoff, console and this document: built with
+  Instinct (AI assistant) at the team's direction.
+* Footage: City of Bellevue (see credit above).

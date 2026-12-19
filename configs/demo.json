@@ -1,0 +1,134 @@
+{
+  "fps": 30,
+  "stride": 3,
+  "detector": {
+    "model": "models/yolox.onnx",
+    "input_size": 640,
+    "score_threshold": 0.35,
+    "nms_threshold": 0.45
+  },
+  "road": {
+    "points": [
+      [
+        905,
+        95
+      ],
+      [
+        865,
+        155
+      ],
+      [
+        815,
+        215
+      ],
+      [
+        765,
+        275
+      ],
+      [
+        715,
+        335
+      ],
+      [
+        670,
+        395
+      ],
+      [
+        635,
+        455
+      ],
+      [
+        610,
+        520
+      ],
+      [
+        592,
+        590
+      ],
+      [
+        578,
+        665
+      ],
+      [
+        570,
+        715
+      ]
+    ],
+    "stations": [
+      0,
+      21,
+      40,
+      58,
+      75,
+      87,
+      96,
+      102,
+      106,
+      109,
+      112
+    ],
+    "expected_direction": 1
+  },
+  "limits": {
+    "speed_kmh": 25,
+    "tolerance_kmh": 5,
+    "wrong_way_seconds": 0.8,
+    "min_speed_kmh": 8
+  },
+  "handoff": {
+    "max_age_s": 8,
+    "min_appearance": 0.35,
+    "max_station_error_m": 40
+  },
+  "alert": {
+    "station": 100,
+    "hold_s": 6,
+    "on_handoff": true
+  },
+  "cameras": [
+    {
+      "id": "CAM-1",
+      "name": "150th Ave NE - upstream",
+      "source": "data/bellevue_noon.mp4",
+      "crop": [
+        560,
+        55,
+        480,
+        275
+      ],
+      "detect_roi": [
+        540,
+        45,
+        520,
+        300
+      ],
+      "role": "upstream",
+      "publish_station": 20
+    },
+    {
+      "id": "CAM-2",
+      "name": "Eastgate exit - pedestrian crossing",
+      "source": "data/bellevue_noon.mp4",
+      "crop": [
+        330,
+        395,
+        560,
+        320
+      ],
+      "detect_roi": [
+        320,
+        385,
+        580,
+        335
+      ],
+      "role": "downstream",
+      "pedestrian_zone": [
+        500,
+        560,
+        260,
+        150
+      ],
+      "alert_station": 100
+    }
+  ]
+}
