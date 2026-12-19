@@ -122,3 +122,10 @@ still useful - a vehicle consistent with the threat does arrive where and when
 predicted, and that is what keeps the alert attached to a live track - but it
 must not be described as re-identification. Event text, JSON field
 (identity_verified: false) and README now say so.
+
+## Two-minute video, 16:01
+`scripts/build_demo.py` builds out/demo.mp4 (120 s, 1280x720, 8 fps, h264+aac) from
+the console frames of a real run. Structure follows the organiser's brief: 0:00-0:20
+the problem on real footage, 0:20-1:00 the console with the alert firing and the
+blind gap visible, 1:00-1:30 the four stages, 1:30-2:00 measured impact and limits.
+Alarm audio is muxed in at the alert moments.

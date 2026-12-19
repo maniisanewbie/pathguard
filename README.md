@@ -92,6 +92,18 @@ python -m roadsafe.cli dashboard --config configs/demo.json   # http://127.0.0.1
 `run` writes an annotated MP4, with the alert audio mixed in, plus `out/demo_events.json`
 holding every threat, handoff and alert with timestamps.
 
+To build the two-minute submission video from those console frames:
+
+```bash
+python -m roadsafe.cli run --config configs/demo.json --out out/seg1.mp4 \
+       --start 300 --seconds 40 --fps 8 --no-audio
+python scripts/build_demo.py --console out/seg1.mp4 --out out/demo.mp4
+```
+
+`build_demo.py` lays out the organiser's structure literally: 20 s of the problem on real
+footage, 40 s of the console with the alert firing, 30 s explaining each stage, and 30 s of
+measured impact and limits. Every frame comes from this repository; nothing is mocked up.
+
 To point it at two real cameras, give each camera its own `source` (file or RTSP URL) and its
 own calibration. Nothing else changes: the pipeline groups cameras by source and decodes a
 shared feed only once.
