@@ -3,7 +3,7 @@
 One screen per line, in the order that tells the loop. Everything here runs from
 the repository; nothing needs a second machine or an account.
 
-0. **Before recording.** `python scripts/fetch_model.py` then `python scripts/fetch_footage.py` (676 MB), then `python -m pathguard run --config configs/semi_rural_junction.json --start 300`. Leave it running. Two windows: `/phone` (walker) and `/console` (operator). If either page is blank, the engine is still loading the model; wait ten seconds.
+0. **Before recording.** `python -m pathguard run --config configs/semi_rural_junction.json`. Nothing to download: the clip and the model are in the repository. Leave it running. Two windows: `/phone` (walker) and `/console` (operator). If either page is blank, the engine is still loading the model; wait ten seconds.
 1. **Console, quiet.** `http://127.0.0.1:8090/console`. Say what is on screen: the junction, boxes on the vehicles, the walker marker, the vehicle table. Risk should read CLEAR at this moment; if it does not, wait for the next quiet stretch.
 2. **Phone, quiet.** `http://127.0.0.1:8090/phone` at phone width. Position along the road, distance to the crossing, camera name, feed type. Nothing red yet.
 3. **The alert.** Keep the phone in frame and wait for the banner to turn amber or red. It fires on its own within a few seconds of traffic closing. Read the sentence aloud: vehicle, speed, distance, and the reason ("conflict path", "speeding", "wrong way", "close to you").
@@ -13,6 +13,6 @@ the repository; nothing needs a second machine or an account.
 
 ## Notes for the person recording
 
-- The clip loops, so the run does not end. It is recorded junction footage, not a live feed: `data/bellevue_noon.mp4`, the City of Bellevue `150th Ave NE at Eastgate` camera of 11 Sep 2017, started at 300 s by the config. The source file is long; the config's offset is what makes it the junction stretch.
-- Alerts depend on traffic in the clip; if two minutes pass with no alert, restart with `--start 300` and wait again.
-- If a config or clip is missing, the run stops with a message naming the file. That is the documented fetch step, not a bug.
+- The clip loops, so the run does not end. It is recorded junction footage, not a live feed: `data/demo_junction.mp4`, a 40 s window of the City of Bellevue `150th Ave NE at Eastgate` camera of 11 Sep 2017, which is the window the road axis was calibrated against.
+- Alerts depend on traffic in the clip, and the clip loops; if a pass brings no alert, let it loop once more.
+- If the config or clip is missing, the run stops with a message naming the file.

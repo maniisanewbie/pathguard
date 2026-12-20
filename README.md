@@ -126,10 +126,11 @@ console prints it.
 
 ## 4. Setup and run
 
-Requires Python 3.10 or newer. CPU only, no GPU, no API keys. The run path below
-was verified by cloning the repository into an empty directory with the model and
-clip already in place; the two download scripts have not yet been re-tested end to
-end from a clean machine.
+Requires Python 3.10 or newer. CPU only, no GPU, no API keys, no downloads: the
+demo clip and the model are in the repository.
+
+This path was verified by cloning the repository into an empty directory, with no
+network beyond the clone, and following only these steps.
 
 ```bash
 git clone https://github.com/maniisanewbie/roadsafe
@@ -137,10 +138,7 @@ cd roadsafe
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
-python scripts/fetch_model.py     # 35 MB YOLOX-S ONNX model
-python scripts/fetch_footage.py   # the recorded camera clip (676 MB, gdown)
-
-python -m pathguard run --config configs/semi_rural_junction.json --start 300
+python -m pathguard run --config configs/semi_rural_junction.json
 ```
 
 Then open:
@@ -148,7 +146,10 @@ Then open:
 - **walker's phone** http://127.0.0.1:8090/phone
 - **operator console** http://127.0.0.1:8090/console
 
-`--start 300` is the second of footage to begin at; the clip loops.
+The clip in the repository is the 40 s junction window the road axis was
+calibrated against, and it loops. For the full source recording, or a different
+model, `scripts/fetch_footage.py` (676 MB) and `scripts/fetch_model.py` still
+work; neither is needed to run the demo.
 
 Check that the configured live feeds load:
 
