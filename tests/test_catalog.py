@@ -246,6 +246,37 @@ class UncalibratedReplyTest(unittest.TestCase):
         self.assertIn("30 m from the crossing", reply)
 
 
+class SwitchBackTest(unittest.TestCase):
+    """A pin that arrives while a catalog camera is watching must not break the webhook."""
+
+    def payload(self, lat, lon):
+        return json.dumps({"entry": [{"changes": [{"value": {"messages": [{
+            "from": "918939928333", "id": "wamid.LOC", "type": "location",
+            "location": {"latitude": lat, "longitude": lon, "name": "corner", "address": ""},
+        }]}}]}]}).encode()
+
+    def hook(self, engine):
+        channel = type("C", (), {"send_text": lambda self, to, text: True, "last_error": ""})()
+        return Webhook(WhatsAppConfig(), channel=channel, chat=LlmChat(ChatConfig()),
+                       state=engine.snapshot, secret="",
+                       on_location=engine.set_shared_position)
+
+    def test_a_pin_after_an_adopted_catalog_camera_answers_and_switches(self):
+        engine = build([VIDEO])
+        hook = self.hook(engine)
+        # first pin: far away, so a catalog camera is adopted
+        first = hook.receive(self.payload(51.5096, -0.13484), {})
+        self.assertEqual(first[0], 200)
+        self.assertEqual(engine.state.active_camera_id, "cam-video-1")
+        # second pin: on the calibrated corridor, so the camera changes back
+        lat, lon = station_to_latlon(30.0, 0.0, LAT, LON, BEARING)
+        second = hook.receive(self.payload(lat, lon), {})
+        self.assertEqual(second[0], 200)          # used to raise ConfigError -> 502
+        self.assertEqual(engine.state.active_camera_id, "CAM-1")
+        self.assertEqual(engine.state.handoffs[-1]["from"], "cam-video-1")
+        self.assertIn("30 m along the corridor", second[1]["replies"][0]["answer"])
+
+
 class ChatCatalogTest(unittest.TestCase):
     def snapshot(self, engine):
         return engine.snapshot(now=1000.0)

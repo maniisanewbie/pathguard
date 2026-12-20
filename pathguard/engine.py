@@ -85,6 +85,7 @@ class LiveState:
     """What the pages read. Guarded by one lock."""
 
     def __init__(self, cfg: AppConfig) -> None:
+        self.sources: Dict[str, object] = {}     # camera id -> its source, for its last_error
         self.lock = threading.Lock()
         self.cfg = cfg
         self.walker = Walker(
@@ -244,7 +245,8 @@ class LiveState:
                             and state.last_frame_wall is not None
                             and (now - state.last_frame_wall) <= max(5.0, 3.0 * (cam.source.poll_s or 1.0)),
                     "recorded": cam.is_recording,
-                    "source_error": state.source_error,
+                    "source_error": (state.source_error
+                                     or getattr(self.sources.get(cam.id), "last_error", "")),
                     "speed_is_estimate": bool(cam.speed_is_estimate),
                     "source_url": cam.source_url,
                     "place": cam.place,
@@ -460,6 +462,7 @@ class Engine:
             worker = CameraWorker(cfg, cam, detector=detector, source=(sources or {}).get(cam.id))
             self.workers[cam.id] = worker
             self.state.cameras[cam.id] = worker.state
+            self.state.sources[cam.id] = worker.source
         self.state.active_camera_id = cfg.camera_for(cfg.walker.start_m).id
         self._stop = threading.Event()
         self._threads: List[threading.Thread] = []
@@ -563,6 +566,7 @@ class Engine:
         worker = CameraWorker(self.cfg, cam, detector=self._detector)
         self.workers[cam.id] = worker
         self.state.cameras[cam.id] = worker.state
+        self.state.sources[cam.id] = worker.source
         self.state.extra[cam.id] = cam
         worker.start()
         return worker.state
@@ -687,7 +691,10 @@ class Engine:
                 }
             previous = self.state.active_camera_id
             if cam.id != previous:
-                old = self.cfg.camera(previous)
+                # The camera we are leaving may be one adopted from the catalog,
+                # which lives in state.extra and not in the config: looking it up
+                # in the config alone raised and took the webhook down with it.
+                old = self.state.camera_config(previous)
                 overlap = min(old.covers_m[1], cam.covers_m[1]) > max(old.covers_m[0], cam.covers_m[0])
                 self.state.handoffs.append({
                     "t": round(now, 1),

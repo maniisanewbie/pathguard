@@ -133,3 +133,34 @@ class DeadSourceTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SourceErrorVisibleTest(unittest.TestCase):
+    """The container has no log destination, so the state has to carry the reason."""
+
+    def test_a_streams_last_error_reaches_the_state(self):
+        from pathguard.config import load_config
+        from pathguard.engine import Engine
+        from pathguard.sources import CameraSource
+
+        class Quiet(CameraSource):
+            kind = "stream"
+
+            def __init__(self):
+                self.spec = None
+                self.last_error = "open failed: the stream would not open"
+
+            @property
+            def label(self):
+                return "quiet"
+
+            def frames(self):
+                return iter(())
+
+            def close(self):
+                pass
+
+        cfg = load_config("configs/urban_junction.json")
+        engine = Engine(cfg, sources={"CAM-1": Quiet()})
+        cam = engine.snapshot(now=1000.0)["camera"]
+        self.assertIn("open failed", cam["source_error"])
