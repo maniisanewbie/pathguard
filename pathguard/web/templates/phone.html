@@ -92,7 +92,7 @@ async function tick(){
       : (s.camera.source_kind === "file" ? "recorded clip" : s.camera.source_kind);
     document.getElementById("mode").textContent = (s.risk.mode === "presence" ? "presence only, no speed"
         : (s.camera.speed_is_estimate ? "estimated speed, not measured" : "measured"))
-      + (recorded ? " · not live, a recording" : (s.camera.kind === "file" ? " · recorded fallback" : (s.camera.live ? " · live fetch" : " · stale")));
+      + (recorded ? " · not\u00a0live, a recording" : (s.camera.kind === "file" ? " · recorded fallback" : (s.camera.live ? " · live fetch" : " · stale")));
     // "Vehicles tracked: 0" beside an alert for vehicle 203 reads as a
     // contradiction, so say what zero means when an alert is still recent.
     const recent = (s.alerts || []).filter(a => (Date.now()/1000 - a.t) < 15);
