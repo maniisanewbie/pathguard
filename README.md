@@ -243,7 +243,7 @@ Full detail: [`docs/results.md`](docs/results.md).
 
 Team: **Manikandan L, Irshaad, Aditi Ram, Safroon Nisha.**
 
-Built by the team with AI-assisted development.
+Built by the team.
 
 ---
 
