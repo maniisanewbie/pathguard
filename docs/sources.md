@@ -21,9 +21,9 @@ Every feed below was fetched through the code, not just looked at, with
 | --- | --- | --- | --- |
 | City of Bellevue Traffic Video Dataset, `150th Ave NE at Eastgate`, 11 Sep 2017 12:08 | recorded video file (used for the demo) | yes | published by the City of Bellevue for research use |
 | TfL JamCam `00001.07450` Piccadilly Circus | refreshing still, 352x288 | yes | TfL open data; TfL asks for "Powered by TfL Open Data" |
-| Fintraffic (Digitraffic) weather camera `C0150301`, Finland | refreshing still, 1280x720 | yes | Digitraffic open data, CC BY 4.0 |
+| Fintraffic (Digitraffic) weather camera `C0150301`, Finland | refreshing still, 1280x720 | yes, stills only | Digitraffic open data, CC BY 4.0. Publishes no video, so it cannot be a video source |
 | Statens vegvesen road cameras on E6, Midtskog and Vingnes, Norway | recorded video, 800x450 | yes | NLOD 1.0, credit Statens vegvesen. Explicit, and it covers the footage |
-| Caltrans CCTV, I-80 Castle Peak and US-50 Bedford Ave / Canal St, California | recorded video, 1280x720 | yes | **licence unconfirmed**: the CC BY on the California Open Data dataset covers the camera list and status metadata, not the video frames. Not to be described as CC BY until a page says so |
+| Caltrans CCTV, I-80 Castle Peak and US-50 Bedford Ave / Canal St, California | recorded video, 1280x720 | yes | public domain. Caltrans Conditions of Use: site information is public domain and may be distributed or copied. The CCTV portal makes the files available for integration at no charge, with a fair-use rule that forbids usage which degrades the streams. Credit line given |
 
 ## What is live video and what is a still
 
@@ -47,10 +47,11 @@ licence is explicit and covers the footage, and two cameras on one road make the
 cross-camera handoff real rather than staged. Daylight recaptures are what the
 current run waits on.
 
-The US-50 pair at Placerville stays in the list, marked licence-unconfirmed: two
-real cameras on one road with published coordinates and a town-edge junction
-would fit the semi-rural case well, but the footage cannot be described as CC BY
-until that is confirmed from a page that says so.
+The US-50 pair at Placerville is the other clean video source: Caltrans public
+domain, two real cameras on one road with published coordinates and a town-edge
+junction, which fits the semi-rural case closely. Whether it or the E6 pair
+leads is decided by which one calibrates more defensibly on the daylight
+captures, not by which arrived first.
 
 ## Why the demo runs on recorded footage
 
