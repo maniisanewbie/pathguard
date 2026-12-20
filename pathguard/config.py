@@ -279,6 +279,7 @@ class CameraConfig:
     source_url: str = ""
     place: str = ""
     captured_at: str = ""
+    speed_is_estimate: bool = False   # set when the scale is an assumption, not a calibration
 
     @property
     def is_recording(self) -> bool:
@@ -422,6 +423,7 @@ def _camera(raw: Dict[str, Any], where: str, root: str, default_road: Optional[R
         lat=None if raw.get("lat") is None else float(raw["lat"]),
         lon=None if raw.get("lon") is None else float(raw["lon"]),
         source_url=str(raw.get("source_url", "")),
+        speed_is_estimate=bool(raw.get("speed_is_estimate", False)),
         place=str(raw.get("place", "")),
         captured_at=str(raw.get("captured_at", "")),
     )

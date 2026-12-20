@@ -59,6 +59,7 @@ class Risk:
     message: str = "No vehicle near you"
     signals: Tuple[Signal, ...] = ()
     limit_kmh: Optional[float] = None
+    speed_is_estimate: bool = False
 
     @property
     def actionable(self) -> bool:

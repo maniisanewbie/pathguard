@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Dict, List, Optional, Tuple
 
 import cv2
@@ -243,6 +243,7 @@ class LiveState:
                             and state.last_frame_wall is not None
                             and (now - state.last_frame_wall) <= max(5.0, 3.0 * (cam.source.poll_s or 1.0)),
                     "recorded": cam.is_recording,
+                    "speed_is_estimate": bool(cam.speed_is_estimate),
                     "source_url": cam.source_url,
                     "place": cam.place,
                     "captured_at": cam.captured_at,
@@ -734,6 +735,14 @@ class Engine:
                 risk = assess(self.state.walker.station_m, vehicles, self.cfg.risk, night=False)
             else:
                 risk = assess_presence(self.state.walker.station_m, vehicles, self.cfg.risk)
+            if cam.speed_is_estimate and risk.speed_kmh is not None:
+                # An estimate is never printed as a measurement.
+                risk = replace(
+                    risk,
+                    message=risk.message.replace(" at ", " at about ", 1)
+                                    .replace(" km/h", " km/h (estimated)", 1),
+                    speed_is_estimate=True,
+                )
             self.state.risk = risk
             self._hold_banner(risk, now, worker, vehicles)
             if is_escalation(previous, risk.level):

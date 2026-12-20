@@ -101,7 +101,7 @@ async function tick(){
     document.getElementById("msg").textContent = s.risk.message;
     const moving = s.vehicles.filter(v=>v.moving);
     document.getElementById("rows").innerHTML = moving.map(v=>
-      `<tr><td>#${v.id}</td><td>${v.speed_kmh===null?"—":Math.abs(v.speed_kmh)+" km/h"+(v.speed_kmh<0?" against flow":"")}</td>`+
+      `<tr><td>#${v.id}</td><td>${v.speed_kmh===null?"—":"~"+Math.abs(v.speed_kmh)+" km/h"+(v.speed_kmh<0?" against flow":"")+(s.camera.speed_is_estimate?" est.":"")}</td>`+
       `<td>${v.gap_m>0?v.gap_m.toFixed(0)+" m behind":"passed"}</td>`+
       `<td>${v.offset_m===undefined?"—":v.offset_m.toFixed(0)+" m"}</td></tr>`).join("")
       || `<tr><td colspan=4 class="small">${s.risk.mode==="presence" && s.camera.kind==="still"
@@ -141,7 +141,8 @@ async function tick(){
       title = s.camera.id+" · "+s.camera.name+" · "+s.camera.source_kind+" · "+live+" · fetched "+fetched;
     }
     document.getElementById("camtitle").textContent =
-      title + (s.camera.uncalibrated?" · uncalibrated, no metres":"");
+      title + (s.camera.uncalibrated?" · uncalibrated, no metres":"")
+            + (s.camera.speed_is_estimate?" · speeds are estimates, not measurements":"");
     // The panel follows the walker across a handover unless the operator has
     // pinned a camera; a feed from the previous camera would be the wrong road.
     const want = selected || s.camera.id;

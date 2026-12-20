@@ -1,0 +1,126 @@
+{
+  "detector": {
+    "model": "models/yolox.onnx",
+    "input_size": 640,
+    "score_threshold": 0.28,
+    "nms_threshold": 0.45
+  },
+  "cameras": [
+    {
+      "id": "CAM-BDG",
+      "name": "Simpang Batununggal, Bandung (recording)",
+      "source": {
+        "kind": "recording",
+        "path": "data/bandung_batununggal.mp4",
+        "start_s": 0,
+        "target_fps": 8
+      },
+      "source_url": "https://atcs-dishub.bandung.go.id:1990/Batununggal/index.m3u8",
+      "place": "Simpang Batununggal, Bandung, Indonesia",
+      "captured_at": "2026-12-20 22:33:03-22:34:36 WIB (15:33:03Z-15:34:36Z)",
+      "crop": [
+        0,
+        0,
+        640,
+        480
+      ],
+      "detect_roi": [
+        40,
+        40,
+        560,
+        440
+      ],
+      "mask": [
+        [
+          0,
+          0,
+          640,
+          30
+        ],
+        [
+          560,
+          0,
+          80,
+          30
+        ],
+        [
+          520,
+          440,
+          120,
+          40
+        ]
+      ],
+      "covers_m": [
+        0,
+        30
+      ],
+      "lat": -6.949489,
+      "lon": 107.626006,
+      "note": "recording of a live camera; speeds are estimates: 30 m of road assumed over the 310 px from the bottom of the frame to the zebra crossing",
+      "road": {
+        "points": [
+          [
+            250,
+            480
+          ],
+          [
+            250,
+            170
+          ]
+        ],
+        "stations": [
+          0,
+          30
+        ],
+        "bearing_deg": 0.0
+      },
+      "speed_is_estimate": true
+    }
+  ],
+  "walker": {
+    "start_m": 2.0,
+    "speed_mps": 1.2,
+    "crossing_m": 30.0,
+    "route_start_m": 0.0,
+    "route_end_m": 30.0
+  },
+  "risk": {
+    "danger_s": 3.0,
+    "warn_s": 5.5,
+    "watch_s": 9.0,
+    "max_gap_m": 140.0,
+    "max_offset_m": 60.0,
+    "min_speed_kmh": 7.0,
+    "min_gap_m": 2.0,
+    "expected_speed_kmh": 45.0,
+    "proximity_warn_m": 10.0,
+    "proximity_danger_m": 4.0,
+    "presence_watch_m": 40.0
+  },
+  "ui": {
+    "banner_min_hold_s": 3.5
+  },
+  "whatsapp": {
+    "enabled": false,
+    "phone_number_id": "",
+    "to": "",
+    "token_env": "PATHGUARD_WHATSAPP_TOKEN",
+    "api_version": "v21.0",
+    "min_interval_s": 20.0,
+    "timeout_s": 5.0
+  },
+  "chat": {
+    "enabled": false,
+    "model": "gpt-4o-mini",
+    "token_env": "OPENAI_API_KEY",
+    "timeout_s": 4.0,
+    "max_tokens": 120,
+    "min_interval_s": 10.0
+  },
+  "location": {
+    "max_age_s": 120.0,
+    "max_offset_m": 50.0,
+    "max_catalog_m": 2000.0
+  },
+  "catalog": "configs/camera_catalog.json"
+}

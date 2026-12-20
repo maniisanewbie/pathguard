@@ -460,6 +460,17 @@
    "kind": "stream",
    "poll_s": 0.0,
    "note": "live HLS, Bandung city traffic control (Dishub Kota Bandung); verified 20 Dec 2026: media sequence advanced 428 to 432 in 7 s"
+  },
+  {
+   "id": "CAM-BDG",
+   "name": "Simpang Batununggal, Bandung (recording)",
+   "lat": -6.949489,
+   "lon": 107.626006,
+   "url": "",
+   "kind": "recording",
+   "poll_s": 0.0,
+   "path": "data/bandung_batununggal.mp4",
+   "note": "recording of a live Bandung traffic camera, captured 2026-12-20 22:33 WIB; internal demo input, no licence published"
   }
  ],
  "stream_source": "Bandung city traffic control (DTCS/ATCS, Dishub Kota Bandung), public HLS streams; the index they were found through is Live-Environment-Streams, CC-BY 4.0",
