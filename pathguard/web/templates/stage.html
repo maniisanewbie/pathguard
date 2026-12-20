@@ -30,6 +30,12 @@ main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);gap:1
 .sentence{padding:0 14px 12px;color:var(--text)}
 .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border-top:1px solid var(--line)}
 .facts div{background:var(--card);padding:10px 14px}
+@media (max-width:520px){
+  /* Three columns on a phone squeeze each tile to three characters a line. */
+  .facts{grid-template-columns:1fr}
+  .facts div{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+  .facts .v{text-align:right}
+}
 .facts .k{color:var(--dim);font-size:11px;letter-spacing:.1em}
 .facts .v{font-variant-numeric:tabular-nums}
 .note{padding:12px 14px;border-top:1px solid var(--line);color:var(--dim);font-size:13px}
@@ -138,10 +144,10 @@ async function tick() {
     $("sentence").textContent = (gone ? "Last alert: " : "") + (risk.message || "");
     const recent = (s.alerts || []).filter(a => (Date.now()/1000 - a.t) < 15);
     $("vcount").textContent = vs.length ? vs.length
-      : (recent.length ? "none in frame now (last alert " + Math.round(Date.now()/1000 - recent[recent.length-1].t) + "s ago)"
+      : (recent.length ? "none in frame · last alert " + Math.round(Date.now()/1000 - recent[recent.length-1].t) + "s ago"
                        : "none in frame");
     const speeds = vs.map(v => Math.abs(v.speed_kmh || 0)).filter(x => x > 0);
-    $("vfast").textContent = speeds.length ? fmtSpeed(Math.max(...speeds)) : "—";
+    $("vfast").textContent = speeds.length ? fmtSpeed(Math.max(...speeds)) : "none in view";
     $("vlimit").textContent = risk.limit_kmh ? risk.limit_kmh.toFixed(0) + " km/h" : "—";
   } catch (e) {}
 }
