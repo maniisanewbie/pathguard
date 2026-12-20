@@ -78,6 +78,7 @@ class CameraState:
     last_refresh_s: Optional[float] = None   # for a still camera: seconds between frames
     source_t: Optional[float] = None         # the source's own clock, in seconds
     last_frame_wall: Optional[float] = None  # when the last frame arrived, wall clock
+    source_error: str = ""                   # why the source stopped, if it did
 
 
 class LiveState:
@@ -243,6 +244,7 @@ class LiveState:
                             and state.last_frame_wall is not None
                             and (now - state.last_frame_wall) <= max(5.0, 3.0 * (cam.source.poll_s or 1.0)),
                     "recorded": cam.is_recording,
+                    "source_error": state.source_error,
                     "speed_is_estimate": bool(cam.speed_is_estimate),
                     "source_url": cam.source_url,
                     "place": cam.place,
@@ -364,7 +366,11 @@ class CameraWorker:
                     self.state.fps = frames_done / (now - last_wall)
                     frames_done = 0
                     last_wall = now
+        except Exception as exc:                      # noqa: BLE001 - a dead camera must say so
+            self.state.source_error = f"{type(exc).__name__}: {exc}"
+            print(f"[camera] {self.camera.id} stopped: {self.state.source_error}", flush=True)
         finally:
+            self.state.source_error = self.state.source_error or getattr(self.source, "last_error", "")
             self.source.close()
 
     def process(self, frame: np.ndarray, t: float) -> None:

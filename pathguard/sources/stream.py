@@ -25,12 +25,19 @@ class StreamSource(CameraSource):
         self._cap: Optional[cv2.VideoCapture] = None
         self._t0 = 0.0
         self._reconnects = 0
+        self.last_error = ""
 
     def _open(self) -> bool:
-        cap = cv2.VideoCapture(self.spec.url)
+        try:
+            cap = cv2.VideoCapture(self.spec.url)
+        except Exception as exc:                      # noqa: BLE001 - a bad URL must not kill the thread
+            self.last_error = f"open failed: {exc}"
+            return False
         if not cap.isOpened():
+            self.last_error = "open failed: the stream would not open"
             return False
         self._cap = cap
+        self.last_error = ""
         return True
 
     @property
@@ -41,12 +48,21 @@ class StreamSource(CameraSource):
         index = 0
         while True:
             if self._cap is None and not self._open():
-                time.sleep(2.0)
+                # Back off, but never give up and never die quietly.
+                wait = min(60.0, 2.0 * (2 ** min(self._reconnects, 5)))
                 self._reconnects += 1
+                print(f"[stream] {self.spec.url}: {self.last_error or 'no frame'}; retrying in {wait:.0f} s",
+                      flush=True)
+                time.sleep(wait)
                 continue
             assert self._cap is not None
-            ok, image = self._cap.read()
+            try:
+                ok, image = self._cap.read()
+            except Exception as exc:                  # noqa: BLE001
+                self.last_error = f"read failed: {exc}"
+                ok, image = False, None
             if not ok:
+                self.last_error = self.last_error or "read failed: no frame"
                 self._cap.release()
                 self._cap = None
                 time.sleep(1.0)

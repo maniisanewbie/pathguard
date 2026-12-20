@@ -141,6 +141,7 @@ async function tick(){
       const live = s.camera.live ? "live" : (s.camera.kind==="file" ? "recorded fallback" : "STALE, "+(s.camera.frame_age_s===null?"no frame":s.camera.frame_age_s+"s old"));
       title = s.camera.id+" · "+s.camera.name+" · "+s.camera.source_kind+" · "+live+" · fetched "+fetched;
     }
+    if (s.camera.source_error) title += " · SOURCE ERROR: " + s.camera.source_error;
     document.getElementById("camtitle").textContent =
       title + (s.camera.uncalibrated?" · uncalibrated, no metres":"")
             + (s.camera.speed_is_estimate?" · speeds are estimates, not measurements":"");

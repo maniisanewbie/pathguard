@@ -94,5 +94,42 @@ class StillSourceTest(unittest.TestCase):
             fetch_image("http://127.0.0.1:1/none.jpg", timeout_s=1.0)
 
 
+class DeadSourceTest(unittest.TestCase):
+    """A camera whose source raises must say so, not go quiet."""
+
+    def test_a_raising_source_is_recorded_on_the_camera(self):
+        import time
+        from pathguard.config import load_config
+        from pathguard.engine import CameraWorker
+        from pathguard.sources import CameraSource
+
+        class Boom(CameraSource):
+            kind = "stream"
+
+            def __init__(self):
+                self.spec = None
+
+            @property
+            def label(self):
+                return "boom"
+
+            def frames(self):
+                raise RuntimeError("stream died at open")
+
+            def close(self):
+                pass
+
+        cfg = load_config("configs/urban_junction.json")
+        cam = cfg.cameras[0]
+        worker = CameraWorker(cfg, cam, source=Boom())
+        worker.start()
+        for _ in range(50):
+            if worker.state.source_error:
+                break
+            time.sleep(0.02)
+        worker.stop()
+        self.assertIn("stream died at open", worker.state.source_error)
+
+
 if __name__ == "__main__":
     unittest.main()
