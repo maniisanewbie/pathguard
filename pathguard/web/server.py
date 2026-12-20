@@ -6,6 +6,7 @@ so the whole thing runs with no framework and no build step.
 from __future__ import annotations
 
 import json
+import tempfile
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -90,6 +91,7 @@ def serve(engine: Engine, host: str = "127.0.0.1", port: int = 8090) -> Threadin
         answer=lambda text: chat_layer.answer(text, engine.state.snapshot(), WALKER),
         on_location=lambda lat, lon: location_sentence(
             engine.set_shared_position(lat, lon), engine.state.snapshot()),
+        media=lambda kind: camera_footage(engine, kind),
     )
     if telegram.start():
         print("[telegram] polling for messages", flush=True)
@@ -233,3 +235,30 @@ def run(engine: Engine, host: str = "127.0.0.1", port: int = 8090) -> None:
     finally:
         engine.stop()
         server.server_close()
+
+
+def camera_footage(engine: Engine, kind: str) -> Optional[Dict[str, object]]:
+    """The footage this build actually has for the camera that is watching.
+
+    The recording's own file, or the frame the worker is showing right now.
+    Nothing is invented: a camera with no local clip returns None and the bot
+    says so.
+    """
+    with engine.state.lock:
+        camera_id = engine.state.active_camera_id
+        cam = engine.state.camera_config(camera_id)
+        jpg = engine.workers[camera_id].state.frame_jpeg if camera_id in engine.workers else None
+    caption = (
+        f"{cam.id} {cam.name} - "
+        + (f"recording of a live traffic camera, {cam.place}, captured {cam.captured_at}. "
+           if cam.is_recording else "the camera watching that stretch. ")
+        + ("Speeds from this camera are estimates, not measurements. " if cam.speed_is_estimate else "")
+        + "It sees the road, not you."
+    )
+    if kind == "photo" and jpg:
+        path = Path(tempfile.gettempdir()) / f"pathguard-{camera_id}.jpg"
+        path.write_bytes(jpg)
+        return {"kind": "photo", "path": str(path), "caption": caption}
+    if kind == "video" and cam.is_recording and cam.source.path and Path(cam.source.path).exists():
+        return {"kind": "video", "path": cam.source.path, "caption": caption}
+    return None

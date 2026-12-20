@@ -4,7 +4,7 @@ import unittest
 
 from pathguard.chat import WALKER, LlmChat
 from pathguard.config import ChatConfig
-from pathguard.telegram import TelegramBot, parse_update
+from pathguard.telegram import TelegramBot, parse_update, wants_media
 from pathguard.web.server import ChatDesk
 
 
@@ -81,6 +81,139 @@ class TelegramTest(unittest.TestCase):
         self.assertIsNone(parse_update({"update_id": 1, "edited_channel_post": {}}))
         bot = TelegramBot(answer=lambda t: "x", token="x", post=lambda m, p: {})
         self.assertIsNone(bot.step({"update_id": 1, "message": {"chat": {"id": 1}}}))
+
+
+class FootageTest(unittest.TestCase):
+    """The bot sends the footage itself when it has one, and says so when it does not."""
+
+    def test_it_knows_a_footage_request_from_a_question(self):
+        self.assertEqual(wants_media("send me the video"), "video")
+        self.assertEqual(wants_media("show the footage of that junction"), "video")
+        self.assertEqual(wants_media("send a picture"), "photo")
+        self.assertEqual(wants_media("what is the risk"), None)
+
+    def test_a_video_request_sends_the_clip_with_an_honest_caption(self):
+        sent = []
+        item = {"kind": "video", "path": "/tmp/x.mp4",
+                "caption": "CAM-BDG Simpang Batununggal - recording of a live traffic camera, "
+                           "captured 2026-12-20. Speeds from this camera are estimates, not "
+                           "measurements. It sees the road, not you."}
+        bot = TelegramBot(answer=lambda t: "text answer", token="x",
+                          post=lambda m, p: sent.append((m, p)) or {},
+                          media=lambda kind: item)
+        bot._upload = lambda method, fields, field, path: sent.append((method, fields)) or {}
+        reply = bot.step({"update_id": 1, "message": {"chat": {"id": 9}, "text": "send the video"}})
+        self.assertEqual(sent[-1][0], "sendVideo")
+        self.assertIn("estimates", reply)
+        self.assertIn("not you", reply)
+
+    def test_a_photo_request_sends_the_current_frame(self):
+        sent = []
+        bot = TelegramBot(answer=lambda t: "text answer", token="x",
+                          post=lambda m, p: sent.append((m, p)) or {},
+                          media=lambda kind: {"kind": "photo", "path": "/tmp/f.jpg",
+                                              "caption": "CAM-BDG - it sees the road, not you."})
+        bot._upload = lambda method, fields, field, path: sent.append((method, fields)) or {}
+        bot.step({"update_id": 1, "message": {"chat": {"id": 9}, "text": "send a picture"}})
+        self.assertEqual(sent[-1][0], "sendPhoto")
+
+    def test_a_camera_with_no_clip_says_so_plainly(self):
+        sent = []
+        bot = TelegramBot(answer=lambda t: "text answer", token="x",
+                          post=lambda m, p: sent.append((m, p)) or {},
+                          media=lambda kind: None)
+        reply = bot.step({"update_id": 1, "message": {"chat": {"id": 9}, "text": "send the video"}})
+        self.assertIn("do not have footage", reply)
+        self.assertEqual(sent[-1][0], "sendMessage")
+
+    def test_a_question_with_no_footage_word_still_gets_the_text_answer(self):
+        sent = []
+        bot = TelegramBot(answer=lambda t: "You are 7 m along the route.", token="x",
+                          post=lambda m, p: sent.append((m, p)) or {},
+                          media=lambda kind: {"kind": "video", "path": "/tmp/x.mp4", "caption": "c"})
+        reply = bot.step({"update_id": 1, "message": {"chat": {"id": 9}, "text": "where am i"}})
+        self.assertIn("7 m", reply)
+        self.assertEqual(sent[-1][0], "sendMessage")
+
+    def test_the_upload_is_well_formed_multipart(self):
+        import io
+        import tempfile
+        from unittest import mock
+        from pathguard.telegram import TelegramBot
+
+        captured = {}
+
+        class FakeResponse(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def fake_urlopen(request, timeout=0):
+            captured["body"] = request.data
+            captured["type"] = request.headers.get("Content-type")
+            return FakeResponse(b'{"ok": true}')
+
+        path = tempfile.mktemp(suffix=".mp4")
+        open(path, "wb").write(b"VIDEOBYTES")
+        bot = TelegramBot(answer=lambda t: "x", token="x", post=lambda m, p: {})
+        with mock.patch("urllib.request.urlopen", fake_urlopen):
+            bot.send_media(9, {"kind": "video", "path": path, "caption": "cap"})
+        self.assertIn("multipart/form-data; boundary=", captured["type"])
+        body = captured["body"]
+        self.assertIn(b'name="chat_id"', body)
+        self.assertIn(b'name="caption"', body)
+        self.assertIn(b'name="video"; filename=', body)
+        self.assertIn(b"VIDEOBYTES", body)
+        self.assertTrue(body.rstrip().endswith(b"--"))
+
+
+class CameraFootageTest(unittest.TestCase):
+    """The footage the bot sends is the app's own, with the honest caption."""
+
+    def engine(self):
+        from pathguard.config import load_config
+        from pathguard.engine import Engine
+        from pathguard.sources import CameraSource
+
+        class Still(CameraSource):
+            kind = "recording"
+
+            def __init__(self):
+                self.spec = None
+                self.last_error = ""
+
+            @property
+            def label(self):
+                return "still"
+
+            def frames(self):
+                return iter(())
+
+            def close(self):
+                pass
+
+        cfg = load_config("configs/urban_junction_bandung.json")
+        engine = Engine(cfg, sources={cfg.cameras[0].id: Still()})
+        engine.workers[cfg.cameras[0].id].state.frame_jpeg = b"\xff\xd8fake"
+        return engine
+
+    def test_the_recording_is_sent_as_a_video_with_its_caption(self):
+        from pathguard.web.server import camera_footage
+        item = camera_footage(self.engine(), "video")
+        self.assertIsNotNone(item)
+        self.assertEqual(item["kind"], "video")
+        self.assertTrue(item["path"].endswith(".mp4"))
+        self.assertIn("estimates", item["caption"])
+        self.assertIn("not you", item["caption"])
+
+    def test_the_current_frame_is_sent_as_a_photo(self):
+        from pathguard.web.server import camera_footage
+        item = camera_footage(self.engine(), "photo")
+        self.assertEqual(item["kind"], "photo")
+        with open(item["path"], "rb") as fh:
+            self.assertEqual(fh.read(), b"\xff\xd8fake")
 
 
 if __name__ == "__main__":
