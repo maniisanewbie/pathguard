@@ -329,8 +329,9 @@ The inbound side is `POST /webhook`, in the same process as the pages:
   a 500, because Meta retries a 500 and a repeated answer is worse than a
   missing one.
 
-Deployed, the URL Meta needs is the app's host plus `/webhook`:
-`https://<deployed-host>/webhook`. Locally it is `http://127.0.0.1:8090/webhook`.
+Deployed, the URL Meta needs is
+`https://pathguard-demo.happystone-8e2cd24c.koreacentral.azurecontainerapps.io/webhook`.
+Locally it is `http://127.0.0.1:8090/webhook`.
 
 The environment it reads, none of which is in the repository:
 `PATHGUARD_WHATSAPP_TOKEN` (Cloud API access token),
