@@ -331,10 +331,10 @@ class CameraWorker:
                 self._last_frame_at = now
                 self.state.last_frame_wall = now
                 self.process(frame.image, frame.t)
+                self.state.frames += 1        # one frame really arrived and was processed
                 frames_done += 1
                 if now - last_wall >= 1.0:
                     self.state.fps = frames_done / (now - last_wall)
-                    self.state.frames += frames_done
                     frames_done = 0
                     last_wall = now
         finally:
@@ -573,13 +573,14 @@ class Engine:
                         f"it covers the road there, not the person, and it is uncalibrated: "
                         f"no metres and no countdown"
                     )
-                    self.state.shared = {"lat": lat, "lon": lon, "station_m": self.cfg.walker.crossing_m,
+                    self.state.shared = {"lat": lat, "lon": lon,
+                                         "station_m": self.state.walker.station_m,
                                          "offset_m": 0.0, "t": now, "camera": entry.id,
                                          "name": name, "address": address}
                     return {
                         "placed": True, "camera": entry.id, "catalog": True, "in_view": False,
-                        "station_m": self.cfg.walker.crossing_m,
-                        "distance_to_crossing_m": 0.0,
+                        "station_m": round(self.state.walker.station_m, 1),
+                        "distance_to_crossing_m": round(self.state.walker.distance_to_crossing_m, 1),
                         "offset_m": 0.0,
                         "reason": self.state.selection,
                     }
@@ -644,14 +645,19 @@ class Engine:
         now = time.time() if now is None else now
         with self.state.lock:
             source, station = self.state.position(now)
-            if source == "shared":
+            on_catalog = self.state.active_camera_id in self.state.extra
+            if source == "shared" and not on_catalog:
                 self.state.walker.station_m = station
                 self.state.walker.state = (
                     "crossing" if abs(self.cfg.walker.crossing_m - station) < 12 else "walking"
                 )
-            else:
+            elif source == "simulated":
                 self.state.walker.step(self._walker_dt(dt))
-            cam = self.cfg.camera_for(self.state.walker.station_m)
+            # A catalog camera was chosen by the pin. The config's walker-to-camera
+            # match would undo that on the next tick, so it only runs for the
+            # calibrated corridor.
+            cam = (self.state.camera_config(self.state.active_camera_id) if on_catalog
+                   else self.cfg.camera_for(self.state.walker.station_m))
             if cam.id != self.state.active_camera_id:
                 self.state.handoffs.append(
                     {
