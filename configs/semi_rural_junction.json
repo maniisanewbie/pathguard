@@ -6,8 +6,8 @@
     "lon": -122.1409127574248,
     "source": {
       "kind": "file",
-      "path": "data/bellevue_noon.mp4",
-      "start_s": 300,
+      "path": "data/demo_junction.mp4",
+      "start_s": 0,
       "target_fps": 6
     },
     "crop": [

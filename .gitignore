@@ -1,5 +1,7 @@
-data/
+data/*
+!data/demo_junction.mp4
 models/*.onnx
+!models/yolox.onnx
 out/
 __pycache__/
 *.pyc
