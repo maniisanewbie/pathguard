@@ -93,8 +93,9 @@ async function tick(){
     const b = document.getElementById("badge");
     b.className = "badge "+s.risk.level; b.textContent = s.risk.level.toUpperCase();
     const pill = document.getElementById("mode");
-    pill.textContent = presence ? "PRESENCE ONLY" : "MEASURED";
-    pill.className = "pill "+(presence?"presence":"");
+    pill.textContent = presence ? "PRESENCE ONLY"
+      : (s.camera.speed_is_estimate ? "ESTIMATED SPEED" : "MEASURED");
+    pill.className = "pill "+(presence||s.camera.speed_is_estimate?"presence":"");
     document.getElementById("big").textContent = presence
       ? (s.risk.gap_m===null ? "—" : Math.abs(s.risk.gap_m).toFixed(0)+" m")
       : (s.risk.ttc_s===null ? "—" : s.risk.ttc_s.toFixed(1)+" s");

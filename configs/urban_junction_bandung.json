@@ -57,7 +57,7 @@
       ],
       "lat": -6.949489,
       "lon": 107.626006,
-      "note": "recording of a live camera; container runs 2.5% fast and is corrected; speeds are estimates: the near carriageway is assumed 29 m across the 640 px frame, from a 4.5 m car reading about 100 px wide there",
+      "note": "recording of a live camera; container runs 2.5% fast and is corrected; speeds are estimates: the near carriageway is assumed 29 m across the 640 px frame, from a 4.5 m car reading about 100 px wide there; the 50 km/h urban limit is Indonesia's national maximum for a kawasan perkotaan (UU 22/2009 Art 21, PM 111/2015, Kemenhub), and Bandung may set it lower by sign",
       "road": {
         "points": [
           [
@@ -93,7 +93,7 @@
     "max_offset_m": 60.0,
     "min_speed_kmh": 7.0,
     "min_gap_m": 2.0,
-    "expected_speed_kmh": 45.0,
+    "expected_speed_kmh": 50.0,
     "proximity_warn_m": 10.0,
     "proximity_danger_m": 4.0,
     "presence_watch_m": 40.0

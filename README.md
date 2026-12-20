@@ -444,6 +444,13 @@ things about it are stated rather than hidden:
   from the container timeline would read 2.4% low, so the source carries
   `timebase_scale: 1.025` and the frames are re-stamped onto the camera's real
   seconds. This is a measured correction, not a fudge.
+- **Limit.** 50 km/h: Indonesia's national maximum for a `kawasan perkotaan`
+  (urban area) under UU 22/2009 Article 21, set out in the Ministry of
+  Transportation's PM 111/2015 ([Kemenhub, 2015](https://kemenhub.go.id/post/read/kemenhub-keluarkan-aturan-batas-kecepatan-kendaraan)),
+  with a 30 km/h limit for residential areas and lower local limits allowed by
+  sign. The fastest vehicle measured in this clip is 36 km/h, so this footage
+  contains no speeding vehicle and the alert it raises is a conflict-path or
+  proximity alert, not a speeding one.
 - **Scale.** 29 m assumed across the 640 px near carriageway, from a 4.5 m car
   reading about 100 px wide there. It is an assumption, so the camera declares
   `speed_is_estimate`, and every surface says "estimated" - console header, frame
