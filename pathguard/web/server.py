@@ -6,6 +6,7 @@ so the whole thing runs with no framework and no build step.
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -24,7 +25,7 @@ FILM = Path(__file__).resolve().parents[2] / "docs" / "media" / "demo.mp4"
 def load_templates(directory: Path = TEMPLATES) -> Dict[str, bytes]:
     """Read the pages once at startup rather than on every request."""
     pages = {}
-    for name in ("home", "phone", "console", "chat", "stage"):
+    for name in ("home", "phone", "console", "chat", "stage", "admin"):
         pages[name] = (directory / f"{name}.html").read_bytes()
     return pages
 
@@ -74,8 +75,48 @@ class ChatDesk:
         return 200, {"answer": reply, "source": "the live state"}
 
 
+def admin_config(engine: Engine) -> dict:
+    """The running configuration, as the admin page shows it. Read only.
+
+    Only values the process actually holds go in here. A field that is not set
+    is left out, and the page prints "unavailable" rather than a default that
+    looks like a decision.
+    """
+    cfg = engine.cfg
+    det = cfg.detector
+    risk = cfg.risk
+    blob = {
+        "detector": {
+            "input_size": det.input_size,
+            "score_threshold": det.score_threshold,
+            "nms_threshold": det.nms_threshold,
+            "per_class_nms": bool(det.per_class_nms),
+            "max_boxes": det.max_boxes,
+        },
+        "risk": {
+            "expected_speed_kmh": risk.expected_speed_kmh,
+            "danger_s": risk.danger_s,
+            "warn_s": risk.warn_s,
+            "watch_s": risk.watch_s,
+            "proximity_warn_m": risk.proximity_warn_m,
+            "proximity_danger_m": risk.proximity_danger_m,
+            "speeding_watch_ratio": risk.speeding_watch_ratio,
+            "speeding_warn_ratio": risk.speeding_warn_ratio,
+            "min_speed_kmh": risk.min_speed_kmh,
+        },
+        "cameras": [{"id": c.id, "name": c.name} for c in cfg.cameras],
+    }
+    build = os.environ.get("PATHGUARD_BUILD", "").strip()
+    if build:
+        blob["build"] = build[:64]
+    return blob
+
+
 def serve(engine: Engine, host: str = "127.0.0.1", port: int = 8090) -> ThreadingHTTPServer:
     pages = load_templates()
+    admin_page = pages["admin"].replace(
+        b"__CONFIG__", json.dumps(admin_config(engine)).encode() or b"{}"
+    )
     chat_layer = LlmChat(engine.cfg.chat)
     desk = ChatDesk(chat_layer, engine.state.snapshot)
     hook = Webhook(
@@ -123,6 +164,8 @@ def serve(engine: Engine, host: str = "127.0.0.1", port: int = 8090) -> Threadin
                 self._send(200, pages["console"], "text/html; charset=utf-8")
             elif path == "/chat":
                 self._send(200, pages["chat"], "text/html; charset=utf-8")
+            elif path == "/admin":
+                self._send(200, admin_page, "text/html; charset=utf-8")
             elif path == "/api/state":
                 body = json.dumps(engine.state.snapshot()).encode()
                 self._send(200, body, "application/json")

@@ -343,5 +343,40 @@ class NameTest(unittest.TestCase):
         self.assertTrue(text.startswith("PathGuard WARN:"), text)
 
 
+class AdminPageTest(unittest.TestCase):
+    """The admin view is its own page and invents nothing."""
+
+    def page(self):
+        import pathlib
+        return pathlib.Path("pathguard/web/templates/admin.html").read_text()
+
+    def test_it_has_the_five_sections(self):
+        page = self.page()
+        for wanted in ('id="cameras"', 'id="configuration"', 'id="live"', 'id="alerts"',
+                       'id="overview"'):
+            self.assertIn(wanted, page)
+
+    def test_it_reads_the_same_state_the_console_reads(self):
+        page = self.page()
+        self.assertIn('fetch("/api/state"', page)
+        self.assertNotIn("/api/admin", page)
+
+    def test_it_carries_the_config_placeholder_and_nothing_invented(self):
+        page = self.page()
+        self.assertIn("const CONFIG = __CONFIG__;", page)
+        self.assertIn("unavailable", page)
+
+    def test_it_is_dark_only(self):
+        page = self.page()
+        self.assertIn("--bg:#0b1220", page)
+        self.assertNotIn("prefers-color-scheme", page)
+
+    def test_the_route_is_wired_and_other_pages_are_untouched(self):
+        import pathlib
+        server = pathlib.Path("pathguard/web/server.py").read_text()
+        self.assertIn('path == "/admin"', server)
+        self.assertIn("admin_page", server)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PathGuard · admin</title>
+<style>
+:root{
+  --bg:#0b1220; --shell:#0d1526; --card:#111c2e; --card2:#0e1828; --line:#1e2b40; --line2:#26374f;
+  --text:#e8eef8; --dim:#93a6bf; --faint:#6b80a0;
+  --accent:#22d3ee; --ok:#34d399; --watch:#e3b341; --warn:#f59e0b; --danger:#ef4444;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --r:14px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+.shell{display:grid;grid-template-columns:228px minmax(0,1fr);min-height:100vh;max-width:100%}
+body{overflow-x:hidden}
+@media (max-width:1000px){.shell{grid-template-columns:1fr}}
+
+/* ---- sidebar ---- */
+aside{background:var(--shell);border-right:1px solid var(--line);padding:18px 14px;
+  display:flex;flex-direction:column;gap:22px;position:sticky;top:0;height:100vh}
+.logo{display:flex;align-items:center;gap:10px;padding:0 6px}
+.logo .mark{width:34px;height:34px;border-radius:9px;background:rgba(34,211,238,.12);
+  border:1px solid rgba(34,211,238,.35);display:grid;place-items:center;color:var(--accent);font-weight:800}
+.logo b{display:block;font-size:12px;letter-spacing:.16em}
+.logo span{display:block;font-size:9px;letter-spacing:.14em;color:var(--faint)}
+nav{display:flex;flex-direction:column;gap:2px}
+nav a{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9px;
+  font-size:13px;color:var(--dim);border-left:2px solid transparent}
+nav a:hover{background:rgba(255,255,255,.03);color:var(--text)}
+nav a.on{background:rgba(34,211,238,.10);border-left-color:var(--accent);color:var(--text)}
+nav .ico{width:16px;height:16px;border-radius:4px;border:1.5px solid currentColor;opacity:.75}
+.sidefoot{margin-top:auto;border-top:1px solid var(--line);padding-top:14px;
+  display:flex;align-items:center;gap:10px;font-size:12px;color:var(--dim)}
+.sidefoot .av{width:30px;height:30px;border-radius:50%;background:rgba(34,211,238,.14);
+  border:1px solid rgba(34,211,238,.35);display:grid;place-items:center;color:var(--accent);
+  font-weight:700;font-size:11px}
+@media (max-width:1000px){
+  aside{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);
+    padding:14px 16px;gap:14px}
+  aside{min-width:0;overflow:hidden}
+  nav{flex-direction:row;overflow:auto;gap:6px;padding-bottom:2px;min-width:0}
+  nav a{white-space:nowrap;flex:0 0 auto;border-left:0;border-bottom:2px solid transparent;padding:7px 10px}
+  nav a.on{border-left:0;border-bottom-color:var(--accent)}
+  .sidefoot{display:none}
+}
+
+/* ---- main ---- */
+main{padding:20px 26px 30px;min-width:0}
+@media (max-width:620px){main{padding:16px 14px 24px}}
+.topbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.topbar .right{margin-left:auto;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.statuspill{display:inline-flex;align-items:center;gap:8px;font-size:10.5px;font-weight:700;
+  letter-spacing:.12em;text-transform:uppercase;padding:6px 11px;border-radius:8px;
+  border:1px solid rgba(52,211,153,.35);background:rgba(52,211,153,.10);color:var(--ok)}
+.statuspill.warn{border-color:rgba(245,158,11,.35);background:rgba(245,158,11,.10);color:var(--warn)}
+.statuspill.danger{border-color:rgba(239,68,68,.35);background:rgba(239,68,68,.10);color:var(--danger)}
+.statuspill.watch{border-color:rgba(227,179,65,.35);background:rgba(227,179,65,.10);color:var(--watch)}
+.statuspill i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.clock{text-align:right;line-height:1.25}
+.clock b{display:block;font-size:14px;font-weight:600}
+.clock span{font-size:11px;color:var(--faint)}
+
+h1{margin:0 0 4px;font-size:26px;font-weight:700;letter-spacing:-.015em}
+.sub{margin:0 0 20px;color:var(--dim);font-size:13px}
+
+/* ---- KPI cards ---- */
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;
+  display:flex;align-items:center;gap:14px;min-width:0}
+.kpi .tile{width:42px;height:42px;border-radius:11px;display:grid;place-items:center;flex:0 0 auto;
+  border:1px solid rgba(34,211,238,.30);background:rgba(34,211,238,.10);color:var(--accent)}
+.kpi .tile.warn{border-color:rgba(245,158,11,.32);background:rgba(245,158,11,.10);color:var(--warn)}
+.kpi .tile.danger{border-color:rgba(239,68,68,.32);background:rgba(239,68,68,.10);color:var(--danger)}
+.kpi .tile.ok{border-color:rgba(52,211,153,.32);background:rgba(52,211,153,.10);color:var(--ok)}
+.kpi .n{font-size:24px;font-weight:700;line-height:1.1;letter-spacing:-.01em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .l{font-size:11.5px;color:var(--dim);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:620px){.kpi{padding:13px}.kpi .n{font-size:20px}.kpi .tile{width:36px;height:36px}}
+
+/* ---- cards ---- */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;
+  margin-bottom:16px}
+.card>header{display:flex;align-items:baseline;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.card>header h2{margin:0;font-size:14px;font-weight:600}
+.card>header .hint{font-size:12px;color:var(--faint)}
+.card>header .right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:1000px){.grid2{grid-template-columns:1fr}}
+
+/* camera tiles */
+.cams{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;padding:16px}
+.cam .none{display:grid;place-items:center;aspect-ratio:4/3;background:
+  repeating-linear-gradient(135deg,#0c1523,#0c1523 10px,#0e1826 10px,#0e1826 20px);
+  color:var(--faint);font-size:11px;text-align:center;padding:12px;
+  border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.cam{background:var(--card2);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cam .head{display:flex;align-items:center;gap:8px;padding:10px 12px;font-size:12px}
+.cam .head b{font-size:12px;letter-spacing:.04em}
+.cam .head .tag{margin-left:auto;font-size:9.5px;font-weight:700;letter-spacing:.1em;
+  padding:3px 7px;border-radius:5px;border:1px solid var(--line2);color:var(--dim)}
+.cam .live{color:var(--danger);border-color:rgba(239,68,68,.4);background:rgba(239,68,68,.10)}
+.cam .on{color:var(--ok);border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.10)}
+.cam img{display:block;width:100%;height:auto;background:#000;border-top:1px solid var(--line);
+  border-bottom:1px solid var(--line)}
+.cam .body{padding:10px 12px;display:flex;align-items:center;gap:10px;font-size:11.5px;color:var(--dim);min-width:0}
+.cam .body>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cam .body .n{margin-left:auto;font-family:var(--mono);color:var(--text);white-space:nowrap}
+
+/* tables */
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 16px;border-bottom:1px solid rgba(30,43,64,.7);font-size:13px}
+th{font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);
+  background:var(--card2)}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right}
+.dim{color:var(--dim)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;
+  border-radius:6px;padding:3px 8px;border:1px solid var(--line2);color:var(--dim)}
+.pill.ok{color:var(--ok);border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.10)}
+.pill.watch{color:var(--watch);border-color:rgba(227,179,65,.35);background:rgba(227,179,65,.10)}
+.pill.warn{color:var(--warn);border-color:rgba(245,158,11,.35);background:rgba(245,158,11,.10)}
+.pill.danger{color:var(--danger);border-color:rgba(239,68,68,.35);background:rgba(239,68,68,.10)}
+.empty{padding:18px 16px;color:var(--dim);font-size:13px}
+
+/* config */
+.kv{display:grid;grid-template-columns:1fr 1fr}
+.kv div{padding:10px 16px;border-bottom:1px solid rgba(30,43,64,.7);display:flex;
+  justify-content:space-between;gap:12px;font-size:13px}
+.kv div:nth-child(odd){border-right:1px solid rgba(30,43,64,.7)}
+.kv span:first-child{color:var(--dim)}
+.kv span:last-child{font-weight:600;text-align:right}
+@media (max-width:620px){.kv{grid-template-columns:1fr}.kv div:nth-child(odd){border-right:0}}
+
+/* risk line */
+.risk{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px;
+  border-bottom:1px solid var(--line)}
+.risk .lvl{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.risk.clear .lvl{color:var(--ok)}.risk.watch .lvl{color:var(--watch)}
+.risk.warn .lvl{color:var(--warn)}.risk.danger .lvl{color:var(--danger)}
+.risk .msg{color:var(--dim);font-size:13px}
+.note{padding:12px 16px;color:var(--faint);font-size:12px;line-height:1.6;border-top:1px solid var(--line)}
+@media (max-width:620px){th,td{padding:9px 12px}.hide-sm{display:none}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside>
+    <div class="logo">
+      <div class="mark">P</div>
+      <div><b>PATHGUARD</b><span>ADMIN CONSOLE</span></div>
+    </div>
+    <nav>
+      <a href="#overview" class="on"><span class="ico"></span>Overview</a>
+      <a href="#cameras"><span class="ico"></span>Cameras</a>
+      <a href="#configuration"><span class="ico"></span>Configuration</a>
+      <a href="#live"><span class="ico"></span>Live</a>
+      <a href="#alerts"><span class="ico"></span>Alert history</a>
+    </nav>
+    <div class="sidefoot">
+      <div class="av">AD</div>
+      <div><div style="color:var(--text)">admin</div><div>read only</div></div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="topbar" id="overview">
+      <div class="statuspill" id="status"><i></i><span id="statustext">starting</span></div>
+      <div class="right">
+        <div class="dim" style="font-size:12px">build <b class="mono" id="build">—</b></div>
+        <div class="dim" style="font-size:12px">up <b class="mono" id="uptime">—</b></div>
+        <div class="clock"><b class="mono" id="clock">—</b><span id="date">—</span></div>
+      </div>
+    </div>
+
+    <h1>Deployment overview</h1>
+    <p class="sub" id="subtitle">the running build, the cameras it has, and what it is seeing right now</p>
+
+    <div class="kpis">
+      <div class="kpi"><div class="tile" id="k1tile">◱</div>
+        <div><div class="n mono" id="kcams">—</div><div class="l">cameras in catalog</div></div></div>
+      <div class="kpi"><div class="tile ok" id="k2tile">◉</div>
+        <div><div class="n mono" id="kveh">—</div><div class="l">vehicles in view</div></div></div>
+      <div class="kpi"><div class="tile warn" id="k3tile">▲</div>
+        <div><div class="n mono" id="kalerts">—</div><div class="l">alerts this run</div></div></div>
+      <div class="kpi"><div class="tile danger" id="k4tile">!</div>
+        <div><div class="n mono" id="krisk">—</div><div class="l">current risk</div></div></div>
+    </div>
+
+    <section class="card" id="cameras">
+      <header><h2>Cameras</h2><span class="hint" id="camhint"></span>
+        <span class="right"><span class="pill" id="watching">—</span></span></header>
+      <div class="cams" id="camcards"><div class="empty">reading the state…</div></div>
+      <div class="note">A camera that cannot measure speed is never the watching camera, and a
+        recording of a live camera is never called live.</div>
+    </section>
+
+    <div class="grid2">
+      <section class="card" id="configuration">
+        <header><h2>Configuration</h2><span class="hint">read only, from the running config</span></header>
+        <div class="kv" id="cfg"></div>
+        <div class="note" id="cfgnote">Speeds on this deployment are estimates from an uncalibrated
+          camera, not measurements.</div>
+      </section>
+
+      <section class="card" id="live">
+        <header><h2>Live</h2><span class="hint" id="livehint"></span></header>
+        <div class="risk clear" id="risk"><span class="lvl" id="rlvl">clear</span>
+          <span class="msg" id="rmsg">reading the state…</span></div>
+        <table>
+          <thead><tr><th>Type</th><th>Id</th><th class="num">Speed</th><th class="num hide-sm">Gap</th></tr></thead>
+          <tbody id="vehrows"><tr><td colspan="4" class="empty">reading the state…</td></tr></tbody>
+        </table>
+      </section>
+    </div>
+
+    <section class="card" id="alerts">
+      <header><h2>Alert history</h2><span class="hint">newest first</span></header>
+      <table>
+        <thead><tr><th>Time</th><th>Level</th><th class="hide-sm">Camera</th>
+        <th class="num">Vehicle</th><th>Reason</th></tr></thead>
+        <tbody id="alrows"><tr><td colspan="5" class="empty">no alert yet in this run</td></tr></tbody>
+      </table>
+      <div class="note">Only alerts this build actually raised are listed. Nothing is replayed,
+        and a level that never fired does not appear.</div>
+    </section>
+  </main>
+</div>
+
+<script>
+const CONFIG = __CONFIG__;
+const $ = (id) => document.getElementById(id);
+const NA = "unavailable";
+const ICON = {
+  cam:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 11l6-3v8l-6-3z"/></svg>',
+  car:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 16v-3l2-5h12l2 5v3"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>',
+  alert:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l9 17H3z"/><path d="M12 9v5"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>',
+  risk:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v6l4 2"/></svg>'
+};
+
+function speed(v){ return (v===null||v===undefined) ? "not measured" : "~"+Math.abs(v).toFixed(0)+" km/h"; }
+function clock(t){ return t ? new Date(t*1000).toTimeString().slice(0,8) : NA; }
+function uptime(sec){
+  if(sec===null||sec===undefined) return NA;
+  const s=Math.max(0,Math.round(sec)), h=Math.floor(s/3600), m=Math.floor((s%3600)/60), r=s%60;
+  return h?`${h}h ${m}m`:(m?`${m}m ${r}s`:`${r}s`);
+}
+function pill(text, cls){ return `<span class="pill ${cls||""}">${text}</span>`; }
+
+// ---- configuration, once, from the running config ----
+(function(){
+  const c = CONFIG||{}, d = c.detector||{}, r = c.risk||{};
+  const rows = [
+    ["Speed limit", r.expected_speed_kmh ? r.expected_speed_kmh+" km/h" : NA],
+    ["Detector confidence", d.score_threshold!==undefined ? d.score_threshold : NA],
+    ["NMS IoU", d.nms_threshold!==undefined ? d.nms_threshold : NA],
+    ["NMS per class", d.per_class_nms===undefined ? NA : (d.per_class_nms?"yes":"no")],
+    ["Input size", d.input_size ? d.input_size+" px" : NA],
+    ["Max boxes", d.max_boxes!==undefined ? d.max_boxes : NA],
+    ["Danger level", r.danger_s!==undefined ? "conflict within "+r.danger_s+" s" : NA],
+    ["Warn level", r.warn_s!==undefined ? "conflict within "+r.warn_s+" s" : NA],
+    ["Watch level", r.watch_s!==undefined ? "conflict within "+r.watch_s+" s" : NA],
+    ["Close to you", (r.proximity_warn_m!==undefined && r.proximity_danger_m!==undefined)
+      ? `warn ${r.proximity_warn_m} m · danger ${r.proximity_danger_m} m` : NA],
+    ["Speeding", r.expected_speed_kmh
+      ? `watch ${Math.round(r.expected_speed_kmh*(r.speeding_watch_ratio||0))} · warn ${Math.round(r.expected_speed_kmh*(r.speeding_warn_ratio||0))} km/h` : NA],
+    ["Minimum moving speed", r.min_speed_kmh!==undefined ? r.min_speed_kmh+" km/h" : NA]
+  ];
+  $("cfg").innerHTML = rows.map(([k,v])=>`<div><span>${k}</span><span class="mono">${v}</span></div>`).join("");
+  $("k1tile").innerHTML = ICON.cam; $("k2tile").innerHTML = ICON.car;
+  $("k3tile").innerHTML = ICON.alert; $("k4tile").innerHTML = ICON.risk;
+})();
+
+let started = Date.now();
+function tick(){
+  const now = new Date();
+  $("clock").textContent = now.toTimeString().slice(0,8);
+  $("date").textContent = now.toDateString();
+  $("uptime").textContent = uptime((Date.now()-started)/1000);
+
+  fetch("/api/state",{cache:"no-store"}).then(r=>r.json()).then(s=>{
+    const cam = s.camera||{}, risk = s.risk||{}, cat = s.catalog||{}, vs = s.vehicles||[];
+    $("build").textContent = CONFIG.build || NA;
+
+    // header status, from the state itself
+    let text="running", cls="";
+    if (cam.source_error){ text="source error"; cls="danger"; }
+    else if (cam.frame_age_s!=null && cam.frame_age_s>10){ text="stalled "+Math.round(cam.frame_age_s)+"s"; cls="warn"; }
+    else if (cam.recorded){ text="recording"; cls="watch"; }
+    else if (cam.live){ text="live"; cls=""; }
+    else { text="no frame yet"; cls="warn"; }
+    $("status").className = "statuspill "+cls;
+    $("statustext").textContent = text;
+
+    const watching = cat.watching || cam.id || "";
+    $("subtitle").textContent = `${cam.name || NA} · ${cam.mode || NA} · ${cam.speed_is_estimate ? "speeds are estimates, not measurements" : "speeds measured"}`;
+
+    $("kcams").textContent = (cat.cameras && cat.cameras.length) ? cat.cameras.length : ((s.cameras||[]).length || NA);
+    $("kveh").textContent = vs.length;
+    $("kalerts").textContent = (s.alerts||[]).length || 0;
+    $("krisk").textContent = (risk.level||"clear");
+    $("k4tile").className = "tile " + ({clear:"ok",watch:"",warn:"warn",danger:"danger"}[String(risk.level||"clear")]||"");
+
+    // cameras: catalog entries, plus any adopted camera not in the catalog
+    const rows = [], seen = new Set();
+    (cat.cameras||[]).forEach(c=>{
+      seen.add(c.id);
+      const active = c.id === watching;
+      rows.push({id:c.id, name:c.name, kind:c.kind, active,
+        status: active ? (cam.recorded ? "watching · recording" : (cam.live ? "watching · live" : "watching"))
+                       : (c.status || NA),
+        fps: active ? s.fps : null, age: active ? cam.frame_age_s : null});
+    });
+    (s.cameras||[]).forEach(c=>{
+      if(seen.has(c.id)) return;
+      rows.push({id:c.id,name:c.name,kind:c.mode,active:c.active,
+        status:c.active?"watching":"adopted",fps:c.fps,age:null});
+    });
+    $("watching").textContent = watching ? "watching "+watching : "none watching";
+    $("camhint").textContent = `${rows.length} in catalog · ${(s.cameras||[]).length} adopted`;
+    $("camcards").innerHTML = rows.length ? rows.map(c=>`
+      <div class="cam">
+        <div class="head">
+          <b>${c.id}</b>
+          <span class="tag ${c.active?"on":""}">${c.active?"WATCHING":"AVAILABLE"}</span>
+        </div>
+        ${c.active ? `<img src="/stream" alt="the camera being watched">`
+          : `<div class="none">no preview: this camera is not adopted, so nothing is being read from it</div>`}
+        <div class="body">
+          <span>${c.name || ""}</span>
+          <span class="n">${(c.fps===null||c.fps===undefined) && (c.age===null||c.age===undefined)
+            ? NA : `${c.fps===null||c.fps===undefined?NA:c.fps+" fps"} · ${c.age===null||c.age===undefined?NA:c.age+" s"}`}</span>
+        </div>
+        <div class="body" style="border-top:1px solid var(--line);padding-top:8px">
+          <span class="dim">${c.kind || NA}</span>
+          <span class="n">${pill(c.status, c.active?"ok":"")}</span>
+        </div>
+      </div>`).join("") : `<div class="empty">no camera in the catalog</div>`;
+
+    // live
+    $("livehint").textContent = `${vs.length} in view · ${s.fps!==undefined?s.fps+" fps":"fps "+NA}`;
+    const lvl = String(risk.level||"clear").toLowerCase();
+    $("risk").className = "risk "+lvl;
+    $("rlvl").textContent = lvl;
+    $("rmsg").textContent = risk.message || NA;
+    $("vehrows").innerHTML = vs.length ? vs.map(v=>`
+      <tr><td>${v.type||NA}</td><td class="mono">#${v.id}</td>
+      <td class="num mono">${speed(v.speed_kmh)}</td>
+      <td class="num mono hide-sm">${v.gap_m===null||v.gap_m===undefined?NA:Math.round(v.gap_m)+" m"}</td></tr>`
+    ).join("") : `<tr><td colspan="4" class="empty">no vehicle in view right now</td></tr>`;
+
+    // alerts, newest first
+    const alerts = (s.alerts||[]).slice().sort((a,b)=>(b.t||0)-(a.t||0));
+    $("alrows").innerHTML = alerts.length ? alerts.map(a=>{
+      const lv = String(a.level||"").toLowerCase();
+      return `<tr><td class="mono">${clock(a.t)}</td><td>${pill(lv,lv)}</td>
+        <td class="dim mono hide-sm">${a.camera||NA}</td>
+        <td class="num mono">${a.vehicle===null||a.vehicle===undefined?NA:"#"+a.vehicle}</td>
+        <td class="dim">${a.reason||a.message||NA}</td></tr>`;
+    }).join("") : `<tr><td colspan="5" class="empty">no alert yet in this run</td></tr>`;
+  }).catch(()=>{
+    $("status").className = "statuspill danger";
+    $("statustext").textContent = "state unreachable";
+  });
+}
+tick(); setInterval(tick, 1000);
+</script>
+</body>
+</html>
