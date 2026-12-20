@@ -124,6 +124,18 @@ class RiskConfig:
     max_offset_m: float = 60.0
     min_speed_kmh: float = 7.0
     min_gap_m: float = 2.0
+    expected_speed_kmh: float = 45.0     # the speed this road expects
+    speeding_watch_ratio: float = 1.2
+    speeding_warn_ratio: float = 1.5
+    wrong_way_offset_m: float = 25.0     # only inside this offset is a reversal the walker's lane
+    wrong_way_danger_m: float = 40.0
+    drift_within_m: float = 40.0
+    drift_mps: float = 0.3
+    unlit_within_m: float = 40.0
+    unlit_box_brightness: float = 110.0  # a lit vehicle has a bright cluster in its box
+    night_brightness: float = 70.0       # a frame darker than this is treated as night
+    proximity_warn_m: float = 10.0
+    proximity_danger_m: float = 4.0
 
     def __post_init__(self) -> None:
         if not 0 < self.danger_s <= self.warn_s <= self.watch_s:

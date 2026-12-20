@@ -1,25 +1,42 @@
 # Results, and where it fails
 
-Measured on a laptop CPU (no GPU), footage `150th Ave NE at Eastgate`,
-11 Sep 2017 12:08, sampling about 6 frames per second of footage.
+Measured on a laptop CPU (no GPU), on recorded footage from a signalised
+junction, sampling about 6 frames per second of footage. The target setting is
+semi-rural: a highway or state road through a town, with junctions, chowks and
+crossings where people walk.
 
 ## What works
 
 | Thing | Result |
 | --- | --- |
 | Detection and tracking | 5-12 vehicles in view at once, ids stable while a vehicle stays in frame |
-| Speed | within about 10% of the true speed for vehicles near the calibrated lanes; the unit test pins a known 10 m/s track to 10 m/s +- 1.5 |
+| Speed | within about 10% of the true speed for vehicles near the calibrated lanes; a unit test pins a known 10 m/s track to 10 m/s +- 1.5 |
 | Warning lead time | 3.0-4.1 s between the alert on the phone and the vehicle reaching the walker |
 | Escalation | clear -> watch -> warn -> danger, logged once per level change, never logged on recovery |
-| One verdict per moment | the frame, the phone and the console all read the same held risk, so they cannot disagree |
-| Tests | 62, run with `python -m unittest discover -s tests -t .` |
+| One verdict per moment | the frame, the phone and the console all read the same held risk and the same rounded number |
+| Tests | 71, run with `python -m unittest discover -s tests -t .` |
+
+## The signals, and how solid each one is
+
+A rogue vehicle near the walker is enough to warn; being on a collision path is
+one signal among several, not the gate.
+
+| Signal | Where the number comes from | How solid |
+| --- | --- | --- |
+| conflict path | gap along the road axis / closing speed | measured. The honest one; rests on the road calibration |
+| speeding | measured speed against the road's expected speed | measured, with the expected speed an assumption set in the config |
+| wrong way | sign of the measured speed along the axis | measured, but only trusted within 25 m of the axis, where a reversal is the walker's own carriageway |
+| drifting towards you | lateral speed from the offset history | measured, and the noisiest of them: lateral motion of a few pixels over a second |
+| no lights at night | 95th percentile brightness inside the vehicle box on a frame darker than 70 | a brightness test, not a headlight detector. It will miss a dim vehicle and can flag a dark one in daylight if the threshold is set badly |
+| close to you | distance to the walker | measured, but it fires on any moving vehicle passing close, so it is the one that will be noisy in a busy chowk |
 
 ## What fails, and what it means
 
 - **Night, rain, spray.** The detector is trained on daylight. At night a dark
   car against a dark road is missed, and a missed vehicle is a missed alert.
-- **Occlusion.** A vehicle behind a bus or a tree gets no track, so it gets no
-  speed and no warning.
+- **Occlusion.** A vehicle behind a bus, an auto or a tree gets no track, so it
+  gets no speed and no warning. In a crowded chowk this is the common case, not
+  the rare one.
 - **Number plates.** Not read. There is no identity in this system, only
   position, speed and time.
 - **Vehicles far from the calibrated lanes.** The road axis is calibrated on the
@@ -33,3 +50,11 @@ Measured on a laptop CPU (no GPU), footage `150th Ave NE at Eastgate`,
   but in this build the GPS is simulated. This is the largest honest gap.
 - **One camera.** The demo watches one camera. Cross-camera handoff is not part
   of this loop.
+
+## Why a junction is the right place for this
+
+The failure that matters is a vehicle nobody saw coming. On an open stretch
+there is no camera to see it with. At a junction, a chowk or a highway crossing
+there is already a camera, a pole and power, because that is where traffic is
+counted, signals run and people cross. The system is built for the place where
+the camera and the pedestrian are in the same frame.

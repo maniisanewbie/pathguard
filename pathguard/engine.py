@@ -127,6 +127,8 @@ class LiveState:
                 "vehicle_id": shown.vehicle_id,
                 "speed_kmh": None if shown.speed_kmh is None else round(shown.speed_kmh),
                 "message": shown.message,
+                "reason": shown.reason,
+                "signals": [sig.name for sig in shown.signals],
                 "live_level": self.risk.level,
                 "age_s": round(now - self.updated_at, 1),
             }
@@ -180,6 +182,7 @@ class Engine:
         )
         self.tracker = Tracker()
         self.speeds: Dict[int, SpeedEstimator] = {}
+        self.laterals: Dict[int, SpeedEstimator] = {}
         self.state = LiveState(cfg)
         self.state.source_label = self.source.label
         self._stop = threading.Event()
@@ -235,6 +238,8 @@ class Engine:
             d.y2 += y
         inside = [d for d in dets if in_region(d.ground_point, cam.crop)]
         tracks = self.tracker.update(inside, t)
+        grey = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        night = float(grey.mean()) < self.cfg.risk.night_brightness
 
         now = time.time()
         with self.state.lock:
@@ -244,9 +249,17 @@ class Engine:
                 station, offset = self.road.project(*tr.ground)
                 est = self.speeds.setdefault(tr.track_id, SpeedEstimator())
                 est.add(t, station)
+                lat = self.laterals.setdefault(tr.track_id, SpeedEstimator())
+                lat.add(t, offset)
                 speed = est.speed()
                 if speed is None:
                     continue          # not enough motion yet to claim a speed
+                x1, y1, x2, y2 = (int(max(0, tr.box[0])), int(max(0, tr.box[1])),
+                                  int(min(frame.shape[1] - 1, tr.box[2])), int(min(frame.shape[0] - 1, tr.box[3])))
+                unlit = False
+                if night and x2 > x1 + 4 and y2 > y1 + 4:
+                    patch = grey[y1:y2, x1:x2]
+                    unlit = float(np.percentile(patch, 95)) < self.cfg.risk.unlit_box_brightness
                 self.state.vehicles[tr.track_id] = Vehicle(
                     track_id=tr.track_id,
                     station_m=station,
@@ -254,17 +267,21 @@ class Engine:
                     speed_mps=speed,
                     box=tr.box,
                     seen_at=now,
+                    offset_mps=lat.speed() or 0.0,
+                    unlit=unlit,
                 )
             # A track that has gone away takes its vehicle and its history with it.
             for vid in [v for v, veh in self.state.vehicles.items() if v not in seen and now - veh.seen_at > STALE_AFTER_S]:
                 del self.state.vehicles[vid]
             for vid in [v for v in self.speeds if v not in seen]:
                 del self.speeds[vid]
-            self._score(now)
+            for vid in [v for v in self.laterals if v not in seen]:
+                del self.laterals[vid]
+            self._score(now, night)
             self.state.updated_at = now
             walker_station = self.state.walker.station_m
             vehicles = list(self.state.vehicles.values())
-            risk = refresh(self.state.display_risk(now), walker_station, vehicles)
+            risk = refresh(self.state.display_risk(now), walker_station, vehicles, night)
             # The pages describe the frame on screen, so they quote its risk.
             self.state.frame_risk = risk
 
@@ -277,10 +294,10 @@ class Engine:
             with self.state.lock:
                 self.state.frame_jpeg = jpg.tobytes()
 
-    def _score(self, now: float) -> None:
+    def _score(self, now: float, night: bool = False) -> None:
         """Score the walker's risk and log the escalations. Caller holds the lock."""
         previous = self.state.risk.level
-        risk = assess(self.state.walker.station_m, self.state.vehicles.values(), self.cfg.risk)
+        risk = assess(self.state.walker.station_m, self.state.vehicles.values(), self.cfg.risk, night)
         self.state.risk = risk
         if risk.actionable:
             self.state.alert_risk = risk
@@ -293,6 +310,8 @@ class Engine:
                     "ttc_s": None if risk.ttc_s is None else round(risk.ttc_s, 1),
                     "gap_m": None if risk.gap_m is None else round(risk.gap_m, 0),
                     "vehicle": risk.vehicle_id,
+                    "reason": risk.reason,
+                    "signals": [s.name for s in risk.signals],
                     "speed_kmh": None if risk.speed_kmh is None else round(risk.speed_kmh, 0),
                 }
             )

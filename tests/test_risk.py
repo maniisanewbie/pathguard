@@ -1,11 +1,11 @@
-"""Risk: the number the walker acts on, and the cases that must not raise it."""
+"""Risk: the signals that fire, the ones that must not, and the worst-wins rule."""
 import unittest
 
 from pathguard.config import RiskConfig
 from pathguard.risk import Risk, Vehicle, assess, candidates, classify, is_escalation, refresh
 
 
-def vehicle(track_id=1, station=0.0, offset=0.0, speed_mps=10.0):
+def vehicle(track_id=1, station=0.0, offset=0.0, speed_mps=10.0, offset_mps=0.0, unlit=False):
     return Vehicle(
         track_id=track_id,
         station_m=station,
@@ -13,6 +13,8 @@ def vehicle(track_id=1, station=0.0, offset=0.0, speed_mps=10.0):
         speed_mps=speed_mps,
         box=(0.0, 0.0, 10.0, 10.0),
         seen_at=0.0,
+        offset_mps=offset_mps,
+        unlit=unlit,
     )
 
 
@@ -52,8 +54,9 @@ class AssessTest(unittest.TestCase):
         self.assertEqual(risk.vehicle_id, 1)
         self.assertEqual(risk.level, "danger")
 
-    def test_a_vehicle_ahead_is_not_a_threat(self):
-        self.assertEqual(assess(100.0, [vehicle(station=130.0)], self.cfg).level, "clear")
+    def test_a_vehicle_ahead_is_not_on_a_conflict_path(self):
+        risk = assess(100.0, [vehicle(station=130.0)], self.cfg)
+        self.assertEqual(risk.level, "clear")
 
     def test_a_parked_vehicle_is_not_a_threat(self):
         self.assertEqual(assess(100.0, [vehicle(station=90.0, speed_mps=0.0)], self.cfg).level, "clear")
@@ -64,8 +67,13 @@ class AssessTest(unittest.TestCase):
     def test_a_vehicle_too_far_back_is_ignored(self):
         self.assertEqual(assess(100.0, [vehicle(station=0.0, speed_mps=1.0)], self.cfg).level, "clear")
 
-    def test_a_vehicle_that_already_passed_is_ignored(self):
-        self.assertEqual(assess(100.0, [vehicle(station=100.5, speed_mps=10.0)], self.cfg).level, "clear")
+    def test_a_vehicle_moving_away_ahead_is_ignored(self):
+        self.assertEqual(assess(100.0, [vehicle(station=120.0, speed_mps=10.0)], self.cfg).level, "clear")
+
+    def test_a_vehicle_that_passes_close_warns_whatever_its_heading(self):
+        risk = assess(100.0, [vehicle(station=100.5, speed_mps=10.0)], self.cfg)
+        self.assertEqual(risk.level, "danger")
+        self.assertEqual(risk.reason, "close to you")
 
     def test_candidates_are_ordered_by_time(self):
         found = candidates(
@@ -74,6 +82,51 @@ class AssessTest(unittest.TestCase):
             self.cfg,
         )
         self.assertEqual([v.track_id for _, _, v in found], [2, 1])
+
+
+class SignalTest(unittest.TestCase):
+    """Each signal has to be able to fire on its own."""
+
+    def setUp(self):
+        self.cfg = RiskConfig()
+
+    def test_speeding_alone(self):
+        # Ahead of the walker and pulling away, so only the speed signal applies.
+        risk = assess(100.0, [vehicle(station=125.0, speed_mps=70 / 3.6)], self.cfg)
+        self.assertEqual([s.name for s in risk.signals], ["speeding"])
+        self.assertEqual(risk.level, "warn")
+
+    def test_wrong_way_alone(self):
+        risk = assess(100.0, [vehicle(station=160.0, speed_mps=-12.0, offset=5.0)], self.cfg)
+        self.assertEqual(risk.reason, "wrong way")
+        self.assertEqual(risk.level, "warn")
+
+    def test_drifting_alone(self):
+        risk = assess(100.0, [vehicle(station=70.0, offset=18.0, speed_mps=2.2, offset_mps=-0.6)], self.cfg)
+        self.assertEqual(risk.reason, "drifting towards you")
+
+    def test_no_lights_alone(self):
+        risk = assess(100.0, [vehicle(station=70.0, speed_mps=2.2, unlit=True)], self.cfg, night=True)
+        self.assertEqual(risk.reason, "no lights")
+
+    def test_proximity_alone(self):
+        risk = assess(100.0, [vehicle(station=108.0, speed_mps=2.2)], self.cfg)
+        self.assertEqual(risk.reason, "close to you")
+
+    def test_a_parked_car_is_not_a_proximity_threat(self):
+        self.assertEqual(assess(100.0, [vehicle(station=104.0, speed_mps=0.0)], self.cfg).level, "clear")
+
+    def test_the_worst_signal_wins(self):
+        risk = assess(100.0, [vehicle(station=60.0, speed_mps=20.0)], self.cfg)
+        names = [s.name for s in risk.signals]
+        self.assertIn("conflict path", names)
+        self.assertIn("speeding", names)
+        self.assertEqual(risk.level, "danger")
+        self.assertEqual(risk.reason, "conflict path")
+
+    def test_the_message_says_why(self):
+        risk = assess(100.0, [vehicle(station=125.0, speed_mps=70 / 3.6)], self.cfg)
+        self.assertIn("speeding", risk.message)
 
 
 class RefreshTest(unittest.TestCase):
@@ -85,19 +138,20 @@ class RefreshTest(unittest.TestCase):
         self.assertEqual(out.ttc_s, round(17.0 / (31.0 / 3.6), 1))
         self.assertEqual(out.level, "danger")
 
-    def test_every_surface_gets_the_same_rounded_number(self):
-        risk = assess(100.0, [vehicle(station=83.0, speed_mps=8.61)], RiskConfig())
-        self.assertEqual(risk.ttc_s, round(risk.ttc_s, 1))
-        self.assertEqual(risk.gap_m, round(risk.gap_m, 1))
-
     def test_a_vehicle_that_has_gone_keeps_the_numbers_it_was_raised_with(self):
         risk = Risk(level="danger", ttc_s=2.0, gap_m=20.0, vehicle_id=17, speed_kmh=35.0, message="raised")
         self.assertEqual(refresh(risk, 100.0, []), risk)
 
-    def test_a_vehicle_now_ahead_is_not_quoted_as_approaching(self):
+    def test_a_vehicle_now_ahead_keeps_the_level_but_drops_the_countdown(self):
         risk = Risk(level="danger", ttc_s=2.0, gap_m=20.0, vehicle_id=17, speed_kmh=35.0, message="raised")
         out = refresh(risk, 100.0, [vehicle(17, station=110.0)])
-        self.assertEqual(out.gap_m, 20.0)
+        self.assertEqual(out.gap_m, -10.0)
+        self.assertIsNone(out.ttc_s)
+
+    def test_every_surface_gets_the_same_rounded_number(self):
+        risk = assess(100.0, [vehicle(station=83.0, speed_mps=8.61)], RiskConfig())
+        self.assertEqual(risk.ttc_s, round(risk.ttc_s, 1))
+        self.assertEqual(risk.gap_m, round(risk.gap_m, 1))
 
 
 class EscalationTest(unittest.TestCase):

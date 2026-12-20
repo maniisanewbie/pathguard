@@ -1,7 +1,7 @@
 {
   "camera": {
     "id": "CAM-1",
-    "name": "150th Ave NE at Eastgate",
+    "name": "Signalised junction, 150th Ave NE at Eastgate",
     "lat": 47.580686978680426,
     "lon": -122.1409127574248,
     "source": {
@@ -33,7 +33,7 @@
     "nms_threshold": 0.45
   },
   "road": {
-    "name": "150th Ave NE, northbound",
+    "name": "150th Ave NE through the junction",
     "bearing_deg": 200.0,
     "points": [
       [

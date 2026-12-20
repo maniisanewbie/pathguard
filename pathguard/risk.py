@@ -1,12 +1,15 @@
-"""Turning vehicle positions into one number a walker can act on.
+"""Turning what the camera sees into one number a walker can act on.
 
-The number is seconds until a vehicle reaches the walker, and it is the only
-thing the phone page shows large. Everything else - speed, distance, level -
-is detail around it.
+A vehicle does not have to be on a collision path to be dangerous near a
+pedestrian. The system therefore scores several signals and takes the worst of
+them: a conflict path (the honest seconds-to-conflict number), closing faster
+than the road expects, coming the wrong way, drifting towards the walker,
+running without lights at night, or simply being close. Each signal names
+itself, so the phone can say why it warned.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Iterable, List, Optional, Tuple
 
 from .config import RiskConfig
@@ -28,10 +31,22 @@ class Vehicle:
     speed_mps: float
     box: Tuple[float, float, float, float]
     seen_at: float
+    offset_mps: float = 0.0     # lateral speed, positive away from the axis
+    unlit: bool = False         # no bright cluster in the box, measured on a dark frame
 
     @property
     def speed_kmh(self) -> float:
         return self.speed_mps * 3.6
+
+
+@dataclass(frozen=True)
+class Signal:
+    """One reason to warn, with the level it justifies on its own."""
+
+    name: str
+    level: str
+    detail: str
+    vehicle_id: int
 
 
 @dataclass(frozen=True)
@@ -41,11 +56,16 @@ class Risk:
     gap_m: Optional[float] = None
     vehicle_id: Optional[int] = None
     speed_kmh: Optional[float] = None
-    message: str = "No vehicle on a conflict path"
+    message: str = "No vehicle near you"
+    signals: Tuple[Signal, ...] = ()
 
     @property
     def actionable(self) -> bool:
         return self.level != "clear"
+
+    @property
+    def reason(self) -> str:
+        return self.signals[0].name if self.signals else ""
 
 
 def classify(ttc_s: float, cfg: RiskConfig) -> str:
@@ -62,13 +82,7 @@ def classify(ttc_s: float, cfg: RiskConfig) -> str:
 def candidates(
     walker_station_m: float, vehicles: Iterable[Vehicle], cfg: RiskConfig
 ) -> List[Tuple[float, float, Vehicle]]:
-    """Vehicles that could reach the walker, nearest conflict first.
-
-    A vehicle counts when it is behind the walker (so it can reach them),
-    close enough to matter, in the same part of the carriageway, and actually
-    moving. Parked cars and the opposite carriageway are filtered out here
-    rather than in the scoring, so the console can show what was rejected.
-    """
+    """Vehicles that could reach the walker, nearest conflict first."""
     out: List[Tuple[float, float, Vehicle]] = []
     for v in vehicles:
         if v.speed_mps < cfg.min_speed_kmh / 3.6:
@@ -83,40 +97,110 @@ def candidates(
     return out
 
 
-def assess(walker_station_m: float, vehicles: Iterable[Vehicle], cfg: RiskConfig) -> Risk:
-    """Score the walker's exposure to the vehicles currently in view."""
-    found = candidates(walker_station_m, vehicles, cfg)
-    if not found:
+def _near(walker_station_m: float, v: Vehicle, cfg: RiskConfig) -> Optional[float]:
+    """Distance to the walker if the vehicle is near them at all, else None."""
+    gap = walker_station_m - v.station_m
+    if abs(v.offset_m) > cfg.max_offset_m:
+        return None
+    if abs(gap) > cfg.max_gap_m:
+        return None
+    return gap
+
+
+def signals_for(
+    walker_station_m: float, v: Vehicle, cfg: RiskConfig, night: bool = False
+) -> List[Signal]:
+    """Every signal this one vehicle raises, strongest first."""
+    found: List[Signal] = []
+    gap = _near(walker_station_m, v, cfg)
+    if gap is None:
+        return found
+    behind = gap > 0
+    kmh = v.speed_kmh
+
+    # 1. A conflict path: it will reach the walker, and here is how long.
+    if behind and v.speed_mps > 0 and gap > cfg.min_gap_m:
+        ttc = gap / v.speed_mps
+        level = classify(ttc, cfg)
+        if level != "clear":
+            found.append(Signal("conflict path", level, f"{round(ttc, TTC_PLACES)} s", v.track_id))
+
+    # 2. Closing faster than this road expects.
+    if v.speed_mps > 0 and cfg.expected_speed_kmh > 0:
+        ratio = kmh / cfg.expected_speed_kmh
+        if ratio >= cfg.speeding_warn_ratio:
+            found.append(Signal("speeding", "warn", f"{kmh:.0f} km/h in a {cfg.expected_speed_kmh:.0f} zone", v.track_id))
+        elif ratio >= cfg.speeding_watch_ratio:
+            found.append(Signal("speeding", "watch", f"{kmh:.0f} km/h in a {cfg.expected_speed_kmh:.0f} zone", v.track_id))
+
+    # 3. Coming the wrong way along the road the walker is on.
+    if v.speed_mps < -(cfg.min_speed_kmh / 3.6) and abs(v.offset_m) <= cfg.wrong_way_offset_m:
+        level = "danger" if abs(gap) <= cfg.wrong_way_danger_m else "warn"
+        found.append(Signal("wrong way", level, f"{abs(kmh):.0f} km/h against the flow", v.track_id))
+
+    # 4. Drifting towards the walker's line.
+    if abs(gap) <= cfg.drift_within_m and v.offset_mps * v.offset_m < 0:
+        if abs(v.offset_mps) >= cfg.drift_mps:
+            level = "warn" if abs(gap) <= cfg.drift_within_m / 2 else "watch"
+            found.append(Signal("drifting towards you", level, f"{abs(v.offset_mps):.1f} m/s sideways", v.track_id))
+
+    # 5. No lights on a dark frame.
+    if night and v.unlit and abs(gap) <= cfg.unlit_within_m:
+        found.append(Signal("no lights", "watch", "dark frame, no bright cluster", v.track_id))
+
+    # 6. Simply close, whatever direction it is going - but only if it moves.
+    moving = abs(v.speed_mps) >= cfg.min_speed_kmh / 3.6
+    if moving and abs(gap) <= cfg.proximity_danger_m:
+        found.append(Signal("close to you", "danger", f"{abs(gap):.0f} m away", v.track_id))
+    elif moving and abs(gap) <= cfg.proximity_warn_m:
+        found.append(Signal("close to you", "warn", f"{abs(gap):.0f} m away", v.track_id))
+
+    found.sort(key=lambda s: RANK[s.level], reverse=True)
+    return found
+
+
+def assess(
+    walker_station_m: float, vehicles: Iterable[Vehicle], cfg: RiskConfig, night: bool = False
+) -> Risk:
+    """Score the walker's exposure: the worst signal from the nearest vehicle."""
+    best: Optional[Tuple[Signal, Vehicle, float, List[Signal]]] = None
+    for v in vehicles:
+        gap = _near(walker_station_m, v, cfg)
+        if gap is None:
+            continue
+        found = signals_for(walker_station_m, v, cfg, night=night)
+        for signal in found:
+            if best is None or RANK[signal.level] > RANK[best[0].level]:
+                best = (signal, v, gap, found)
+    if best is None:
         return Risk()
-    ttc, gap, v = found[0]
-    ttc, gap = round(ttc, TTC_PLACES), round(gap, GAP_PLACES)
-    level = classify(ttc, cfg)
-    if level == "clear":
-        return Risk(
-            level="clear",
-            ttc_s=ttc,
-            gap_m=gap,
-            vehicle_id=v.track_id,
-            speed_kmh=v.speed_kmh,
-            message=f"Vehicle {v.track_id} at {gap:.0f} m, no conflict",
-        )
+
+    signal, v, gap, found = best
+    ttc = None
+    if gap > cfg.min_gap_m and v.speed_mps > 0:
+        ttc = round(gap / v.speed_mps, TTC_PLACES)
+    detail = signal.detail
+    message = (
+        f"Vehicle {v.track_id} at {v.speed_kmh:.0f} km/h, {abs(gap):.0f} m away"
+        f" - {signal.name} ({detail})"
+    )
     return Risk(
-        level=level,
+        level=signal.level,
         ttc_s=ttc,
-        gap_m=gap,
+        gap_m=round(gap, GAP_PLACES),
         vehicle_id=v.track_id,
-        speed_kmh=v.speed_kmh,
-        message=f"Vehicle {v.track_id} at {v.speed_kmh:.0f} km/h, {gap:.0f} m behind",
+        speed_kmh=round(v.speed_kmh),
+        message=message,
+        signals=tuple(found),
     )
 
 
-def refresh(risk: Risk, walker_station_m: float, vehicles: Iterable[Vehicle]) -> Risk:
-    """Re-read a risk against the vehicles of this instant.
+def refresh(risk: Risk, walker_station_m: float, vehicles: Iterable[Vehicle], night: bool = False) -> Risk:
+    """Re-read a held alert against the vehicles of this instant.
 
     A held alert must not quote numbers from six seconds ago while the table
-    beside it shows now. When the vehicle is still in view and still behind the
-    walker, the numbers come from it; when it has gone, the alert keeps the
-    numbers it was raised with and says so.
+    beside it shows now. When the vehicle is still in view the numbers come
+    from it; when it has gone, the alert keeps the numbers it was raised with.
     """
     if risk.vehicle_id is None:
         return risk
@@ -124,15 +208,17 @@ def refresh(risk: Risk, walker_station_m: float, vehicles: Iterable[Vehicle]) ->
         if v.track_id != risk.vehicle_id:
             continue
         gap = walker_station_m - v.station_m
-        if gap <= 0 or v.speed_mps <= 0:
-            return risk
+        ttc = None
+        if gap > 0 and v.speed_mps > 0:
+            ttc = round(gap / v.speed_mps, TTC_PLACES)
         return Risk(
             level=risk.level,
-            ttc_s=round(gap / v.speed_mps, TTC_PLACES),
+            ttc_s=ttc,
             gap_m=round(gap, GAP_PLACES),
             vehicle_id=v.track_id,
-            speed_kmh=v.speed_kmh,
-            message=f"Vehicle {v.track_id} at {v.speed_kmh:.0f} km/h, {gap:.0f} m behind",
+            speed_kmh=round(v.speed_kmh),
+            message=risk.message,
+            signals=risk.signals,
         )
     return risk
 

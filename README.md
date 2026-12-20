@@ -12,13 +12,23 @@ Theme 2: AI that coordinates traffic cameras.
 
 ## 1. The problem
 
-A pedestrian at a crossing is the most exposed road user and has the least
-information. The traffic camera overhead already sees the vehicle that is about
-to reach them; the walker, looking at a phone or at the far kerb, does not.
+The road this is built for is **semi-rural**: a highway or state road running
+through a town or village. Junctions, chowks, T-points and highway crossings
+where people walk and cross every day, no footpath on either side, and real
+traffic through the middle of it: two-wheelers, autos, trucks, buses, shops at
+the edge of the carriageway.
 
-Speed cameras and red-light cameras punish a driver *after* the event. They do
-nothing for the person standing in the road. PathGuard is aimed at that gap: the
-few seconds before a conflict, delivered to the person in it.
+A pedestrian there is the most exposed road user and has the least information.
+A camera at the junction already sees the vehicle that is about to reach them;
+the walker, looking at a phone or at the far kerb, does not. Speed cameras and
+red-light cameras punish a driver *after* the event. PathGuard is aimed at the
+gap before it: the few seconds in which the person in the road can still act.
+
+The coverage argument is the reason this shape of problem is worth solving with
+cameras. On an open stretch there is nothing to watch. At a junction, a chowk or
+a crossing there is a camera, a pole and a power supply already, because that is
+where the traffic is counted, the signals run and the police look. PathGuard
+uses the cameras that exist where people actually cross.
 
 ## 2. The solution
 
@@ -30,8 +40,11 @@ One loop, four steps:
    the walker's position, with its own surveyed road geometry.
 3. **What is coming?** Vehicles in that camera's view are tracked, projected onto
    the road axis, and measured in metres and metres per second.
-4. **How long has the walker got?** Time until the nearest approaching vehicle
-   reaches them. That number drives a phone alert: clear, watch, warn, danger.
+4. **How dangerous is what is coming?** Several signals, each of which can raise
+   an alert on its own: a conflict path (with the honest seconds-to-conflict
+   number), closing faster than the road expects, coming the wrong way, drifting
+   towards the walker, running without lights at night, or simply being close.
+   The worst signal sets the level and names itself, so the phone can say why.
 
 The alert is a banner and a tone on the walker's own screen, sized so it can be
 read at a glance from arm's length.
@@ -74,7 +87,21 @@ a real number rather than a guess.
 frame-to-frame difference: box jitter of a few pixels would otherwise read as
 tens of km/h.
 
-**Risk.** `seconds = gap / closing speed`, and the levels are that number:
+**Risk.** `seconds = gap / closing speed` is the honest number and the one the
+phone shows large, but it is no longer the gate: a rogue vehicle near the walker
+is enough on its own. The ladder takes the worst signal:
+
+| Signal | Measured from the image | Level when it fires |
+| --- | --- | --- |
+| conflict path | gap and closing speed | danger <= 3 s, warn <= 5.5 s, watch <= 9 s |
+| speeding | speed against the road's expected speed | warn at 1.5x, watch at 1.2x |
+| wrong way | direction along the road axis | danger within 40 m, else warn |
+| drifting towards you | lateral speed towards the walker's line | warn close in, else watch |
+| no lights | brightness inside the vehicle box on a dark frame | watch |
+| close to you | distance, whatever the heading | danger <= 4 m, warn <= 10 m |
+
+The levels a conflict path maps to are still times, so they mean the same thing
+at 30 km/h and at 80:
 
 | Level | Seconds to conflict | On the phone |
 | --- | --- | --- |
@@ -103,7 +130,7 @@ pip install -r requirements.txt
 python scripts/fetch_model.py     # 35 MB YOLOX-S ONNX model
 python scripts/fetch_footage.py   # the recorded camera clip (676 MB, gdown)
 
-python -m pathguard run --config configs/demo.json --start 300
+python -m pathguard run --config configs/semi_rural_junction.json --start 300
 ```
 
 Then open:
@@ -116,7 +143,7 @@ Then open:
 Check that the configured live feeds load:
 
 ```bash
-python -m pathguard sources --config configs/demo.json
+python -m pathguard sources --config configs/semi_rural_junction.json
 python -m pathguard sources --target https://example.org/camera.mjpg
 ```
 
@@ -160,6 +187,10 @@ Failing, in the order that matters:
 - **The walker's GPS is simulated** in this build. The phone page is what a real
   fix would drive, but the position comes from the configured route.
 - **One camera.** Cross-camera handoff is not part of this loop.
+- **The signals are not equally solid.** Conflict path, speeding, wrong way and
+  proximity are measured from the image and from the calibration. "No lights" is
+  a brightness test on a dark frame, and drifting needs a lateral speed, which is
+  the noisiest thing here. `docs/results.md` says which is which.
 
 Full detail: [`docs/results.md`](docs/results.md).
 
@@ -193,7 +224,7 @@ pathguard/
   cli.py           `pathguard run`, `pathguard sources`
   sources/         file, stream and still cameras behind one interface
   web/             the phone page, the console, the JSON and MJPEG endpoints
-configs/demo.json  camera, road calibration, walker, thresholds, feeds
+configs/semi_rural_junction.json  camera, road calibration, walker, thresholds, feeds
 scripts/           model and footage download
 tests/             62 tests: geometry, speed, tracking, risk, config, sources, engine
 docs/              sources.md, results.md, screenshots

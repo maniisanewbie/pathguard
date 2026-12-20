@@ -1,8 +1,8 @@
 # Camera feeds checked
 
 Every feed below was fetched through the code, not just looked at, with
-`python -m pathguard sources --config configs/demo.json`. A feed only goes into
-`configs/demo.json` if it loads without an account.
+`python -m pathguard sources --config configs/semi_rural_junction.json`. A feed only goes into
+`configs/semi_rural_junction.json` if it loads without an account.
 
 | Feed | Kind | Loads | Terms |
 | --- | --- | --- | --- |

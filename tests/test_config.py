@@ -92,7 +92,7 @@ class ConfigTest(unittest.TestCase):
         self.assertTrue(load_config(write_config(self.tmp)).camera.has_coordinates)
 
     def test_demo_config_loads(self):
-        cfg = load_config("configs/demo.json")
+        cfg = load_config("configs/semi_rural_junction.json")
         self.assertEqual(cfg.camera.source.kind, "file")
         self.assertTrue(os.path.isabs(cfg.camera.source.path))
         self.assertGreater(len(cfg.road.stations), 2)
