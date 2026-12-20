@@ -157,11 +157,17 @@ python -m unittest discover -s tests -t .
 
 | Part | What | Cost |
 | --- | --- | --- |
-| Camera footage | City of Bellevue Traffic Video Dataset, `150th Ave NE at Eastgate`, 11 Sep 2017 12:08 | free |
+| Camera footage | City of Bellevue Traffic Video Dataset, `150th Ave NE at Eastgate`, 11 Sep 2017 12:08; Caltrans CCTV; Statens vegvesen road cameras (NLOD) | free |
 | Detection model | YOLOX-S, ONNX, 35 MB, Apache-2.0 | free |
 | Runtime | Python 3.10, numpy, OpenCV, onnxruntime | free |
 | Hardware | one laptop, CPU only | already owned |
 | Hosting | none. Runs on localhost; nothing is deployed | free |
+
+Only real traffic and security cameras are used as camera sources: municipal
+and road-authority cameras with a reuse licence. Stock videography is never
+presented as camera footage; where it appears at all it is human context in the
+recorded demo, and it is labelled as such. Every qualifying camera we have is
+outside India, which is the honest consequence of that rule.
 
 Total spend: **zero**.
 
