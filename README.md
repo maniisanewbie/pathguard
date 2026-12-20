@@ -525,13 +525,15 @@ pathguard/
                    and shared locations placed on the corridor
   validate.py      refuses to start on a calibration that cannot be true
   calibrate.py     a traced axis and one measured length become a config
-  sources/         file, stream and still cameras behind one interface
-  web/             the phone page, the console, the JSON and MJPEG endpoints
+  telegram.py      the Telegram door: long-poll, same answers, same state
+  sources/         file, stream, still and recorded-live cameras behind one interface
+  web/             the stage page, the chat, the console, the phone, JSON and MJPEG
 configs/urban_junction.json  camera, road calibration, walker, thresholds, feeds
-configs/camera_catalog.json  40 public TfL cameras + the two demo cameras
+configs/urban_junction_bandung.json  the demo: a recording of a live Bandung camera
+configs/camera_catalog.json  public TfL and Bandung cameras + the demo cameras
 scripts/           model and footage download
-tests/             191 tests: geometry, speed, tracking, risk, config, sources,
-                   engine, notify, chat
+tests/             234 tests: geometry, speed, tracking, risk, config, sources,
+                   engine, notify, chat, the catalog, the chat page, Telegram
 docs/              sources.md, results.md, calibration.md, operator-guide.md,
                    deployment.md, shot-list.md, screenshots
 ```
