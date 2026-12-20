@@ -157,8 +157,15 @@ once before the command above; it downloads the 35 MB model and nothing else.
 
 Then open:
 
+- **front page** http://127.0.0.1:8090/ - the recorded walkthrough from the
+  repository, and the two views below it
 - **walker's phone** http://127.0.0.1:8090/phone
 - **operator console** http://127.0.0.1:8090/console
+
+The console and the phone page render the same snapshot the chat answers from,
+so a question in the chat and the screen cannot disagree. The film on the front
+page is served from `docs/media/demo.mp4`, the same file in this repository, not
+a second copy.
 
 The clip in the repository is the 40 s junction window the road axis was
 calibrated against, and it loops. For the full source recording, or a different
@@ -305,11 +312,44 @@ the list of what it can, never a guess.
 The console and the phone page stay: the bot is the delivery, the page is the
 operator view and what the recorded demo shows.
 
-Still missing for the chat to be reachable: an inbound webhook. Meta must be
-able to POST a message to a public URL, and nothing here is deployed with a
-public URL that receives WhatsApp traffic, so the transport is the next step
-rather than something half-built. Nothing is enabled: `whatsapp.enabled` is
-false in the shipped config.
+The inbound side is `POST /webhook`, in the same process as the pages:
+
+- **GET `/webhook`** is Meta's subscription handshake. It echoes
+  `hub.challenge` when `hub.verify_token` matches `whatsapp.verify_token` in the
+  config, and answers 403 otherwise. With no verify token configured, every
+  subscription attempt is refused.
+- **POST `/webhook`** takes a Cloud API message payload. If
+  `PATHGUARD_WHATSAPP_APP_SECRET` is set, the `X-Hub-Signature-256` header must
+  match an HMAC of the raw body or the request is refused; with no secret set
+  the check is skipped, which is what makes a local test possible. Each text
+  message is answered from the live state and the reply goes out through the
+  same Cloud API send path the alerts use.
+- A reply that cannot be delivered - no token, no network, Meta refusing - is
+  logged and reported in the response body with `delivered: false`. It is never
+  a 500, because Meta retries a 500 and a repeated answer is worse than a
+  missing one.
+
+Deployed, the URL Meta needs is the app's host plus `/webhook`:
+`https://<deployed-host>/webhook`. Locally it is `http://127.0.0.1:8090/webhook`.
+
+The environment it reads, none of which is in the repository:
+`PATHGUARD_WHATSAPP_TOKEN` (Cloud API access token),
+`PATHGUARD_WHATSAPP_APP_SECRET` (app secret, for the signature),
+`OPENAI_API_KEY` (only if the chat layer is switched on).
+
+Prove it without Meta, on one machine:
+
+```bash
+python -m pathguard run --config configs/urban_junction.json --port 8090
+python scripts/simulate_webhook.py --ask "where am i" --ask "what vehicles are coming"
+```
+
+That posts the same JSON shape Meta posts to the app's own `/webhook` and prints
+the question the bot read and the answer it produced. Nothing leaves the
+machine, and nothing is sent to a real number unless a token is configured.
+
+Nothing is enabled: `whatsapp.enabled` and `chat.enabled` are false in the
+shipped config.
 
 ## 8. Demo and links
 
@@ -350,13 +390,16 @@ pathguard/
   engine.py        the loop: frames in, state out
   annotate.py      what the console draws on the frame
   cli.py           `pathguard run`, `check`, `calibrate`, `sources`
+  notify.py        the WhatsApp alert channel, off unless configured
+  chat.py          the bot's answers, templated and optionally model-worded
+  webhook.py       the inbound WhatsApp endpoint: handshake, signature, replies
   validate.py      refuses to start on a calibration that cannot be true
   calibrate.py     a traced axis and one measured length become a config
   sources/         file, stream and still cameras behind one interface
   web/             the phone page, the console, the JSON and MJPEG endpoints
 configs/urban_junction.json  camera, road calibration, walker, thresholds, feeds
 scripts/           model and footage download
-tests/             146 tests: geometry, speed, tracking, risk, config, sources,
+tests/             165 tests: geometry, speed, tracking, risk, config, sources,
                    engine, notify, chat
 docs/              sources.md, results.md, calibration.md, operator-guide.md,
                    deployment.md, shot-list.md, screenshots

@@ -11,21 +11,30 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Dict, Optional
 
+from ..chat import LlmChat
 from ..engine import Engine
+from ..webhook import Webhook
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
+FILM = Path(__file__).resolve().parents[2] / "docs" / "media" / "demo.mp4"
 
 
 def load_templates(directory: Path = TEMPLATES) -> Dict[str, bytes]:
     """Read the pages once at startup rather than on every request."""
     pages = {}
-    for name in ("phone", "console"):
+    for name in ("home", "phone", "console"):
         pages[name] = (directory / f"{name}.html").read_bytes()
     return pages
 
 
 def serve(engine: Engine, host: str = "127.0.0.1", port: int = 8090) -> ThreadingHTTPServer:
     pages = load_templates()
+    hook = Webhook(
+        engine.cfg.whatsapp,
+        channel=engine.notifier,
+        chat=LlmChat(engine.cfg.chat),
+        state=engine.state.snapshot,   # the same call /api/state makes
+    )
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.0"
@@ -42,7 +51,9 @@ def serve(engine: Engine, host: str = "127.0.0.1", port: int = 8090) -> Threadin
 
         def do_GET(self) -> None:  # noqa: N802
             path = self.path.split("?")[0]
-            if path in ("/", "/phone"):
+            if path == "/":
+                self._send(200, pages["home"], "text/html; charset=utf-8")
+            elif path == "/phone":
                 self._send(200, pages["phone"], "text/html; charset=utf-8")
             elif path == "/console":
                 self._send(200, pages["console"], "text/html; charset=utf-8")
@@ -51,10 +62,59 @@ def serve(engine: Engine, host: str = "127.0.0.1", port: int = 8090) -> Threadin
                 self._send(200, body, "application/json")
             elif path == "/healthz":
                 self._send(200, b"ok", "text/plain")
+            elif path == "/webhook":
+                code, body = hook.verify(self.path.split("?", 1)[1] if "?" in self.path else "")
+                self._send(code, body.encode(), "text/plain; charset=utf-8")
+            elif path == "/media/demo.mp4":
+                self._media()
             elif path == "/stream":
                 self._stream()
             else:
                 self._send(404, b"not found", "text/plain")
+
+        def _media(self) -> None:
+            """The film from the repository, with byte ranges so it can be scrubbed."""
+            data = FILM.read_bytes() if FILM.exists() else b""
+            if not data:
+                self._send(404, b"no film in the repository", "text/plain")
+                return
+            size = len(data)
+            header = self.headers.get("Range") or ""
+            if header.startswith("bytes="):
+                try:
+                    first, _, last = header[6:].partition("-")
+                    start = int(first or 0)
+                    end = int(last) if last else size - 1
+                except ValueError:
+                    start, end = 0, size - 1
+                start = max(0, min(start, size - 1))
+                end = max(start, min(end, size - 1))
+                chunk = data[start:end + 1]
+                self.send_response(206)
+                self.send_header("Content-Type", "video/mp4")
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+                self.send_header("Content-Length", str(len(chunk)))
+                self.end_headers()
+                self.wfile.write(chunk)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "video/mp4")
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Length", str(size))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_POST(self) -> None:  # noqa: N802
+            path = self.path.split("?")[0]
+            if path != "/webhook":
+                self._send(404, b"not found", "text/plain")
+                return
+            length = int(self.headers.get("Content-Length") or 0)
+            raw = self.rfile.read(length) if length else b""
+            code, payload = hook.receive(raw, dict(self.headers))
+            body = json.dumps(payload).encode()
+            self._send(code, body, "application/json")
 
         def _stream(self) -> None:
             query = self.path.split("?")[1] if "?" in self.path else ""

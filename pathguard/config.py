@@ -191,6 +191,8 @@ class WhatsAppConfig:
     api_version: str = "v21.0"
     min_interval_s: float = 20.0
     timeout_s: float = 5.0
+    verify_token: str = ""
+    app_secret_env: str = "PATHGUARD_WHATSAPP_APP_SECRET"
 
     def __post_init__(self) -> None:
         if self.min_interval_s < 0:
@@ -410,6 +412,8 @@ def load_config(path: str) -> AppConfig:
         api_version=str(wa_raw.get("api_version", "v21.0")),
         min_interval_s=float(wa_raw.get("min_interval_s", 20.0)),
         timeout_s=float(wa_raw.get("timeout_s", 5.0)),
+        verify_token=str(wa_raw.get("verify_token", "")),
+        app_secret_env=str(wa_raw.get("app_secret_env", "PATHGUARD_WHATSAPP_APP_SECRET")),
     )
 
     chat_raw = raw.get("chat", {}) or {}

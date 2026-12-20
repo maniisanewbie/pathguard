@@ -154,5 +154,30 @@ class WhatsAppChannel:
         self.last_level = str(alert.get("level", ""))
         return True
 
+    def send_text(self, to: str, text: str) -> bool:
+        """Send one plain message to one number. False (never raises) on failure."""
+        if not self._token:
+            self.last_error = f"no token in ${self.cfg.token_env}"
+            return False
+        try:
+            self._post(
+                self._url(),
+                self._token,
+                {
+                    "messaging_product": "whatsapp",
+                    "recipient_type": "individual",
+                    "to": to,
+                    "type": "text",
+                    "text": {"preview_url": False, "body": text},
+                },
+                self.cfg.timeout_s,
+            )
+        except Exception as exc:                      # noqa: BLE001 - a reply must never 500 the webhook
+            self.last_error = f"{type(exc).__name__}: {exc}"
+            return False
+        self.sent += 1
+        self.last_error = ""
+        return True
+
     def _url(self) -> str:
         return f"{GRAPH}/{self.cfg.api_version}/{self.cfg.phone_number_id}/messages"
