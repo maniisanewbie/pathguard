@@ -320,7 +320,7 @@ class VehicleTypeTest(unittest.TestCase):
 
 
 class NameTest(unittest.TestCase):
-    """The product is called AlertWay on every page a person sees."""
+    """The product is called PathGuard on every page a person sees."""
 
     def pages(self):
         import pathlib
@@ -329,18 +329,18 @@ class NameTest(unittest.TestCase):
 
     def test_every_page_carries_the_name(self):
         for name, page in self.pages().items():
-            self.assertIn("AlertWay", page, name)
-            self.assertIn("ALERTWAY", page, name)
+            self.assertIn("PathGuard", page, name)
+            self.assertIn("PATHGUARD", page, name)
 
-    def test_the_old_name_is_gone_from_the_pages(self):
+    def test_no_page_carries_the_name_it_was_tried_under(self):
         for name, page in self.pages().items():
-            self.assertNotIn("PathGuard", page, name)
-            self.assertNotIn("PATHGUARD", page, name)
+            self.assertNotIn("AlertWay", page, name)
+            self.assertNotIn("ALERTWAY", page, name)
 
     def test_the_alert_message_leads_with_the_name(self):
         from pathguard.notify import message_text
         text = message_text({"level": "warn", "message": "Vehicle 23 at 32 km/h, 6 m away"})
-        self.assertTrue(text.startswith("AlertWay WARN:"), text)
+        self.assertTrue(text.startswith("PathGuard WARN:"), text)
 
 
 if __name__ == "__main__":

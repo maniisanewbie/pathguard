@@ -79,7 +79,7 @@ class SendingTest(unittest.TestCase):
         self.assertEqual(token, "tok")
         self.assertEqual(payload["messaging_product"], "whatsapp")
         self.assertEqual(payload["to"], "+918939928333")
-        self.assertEqual(payload["text"]["body"], "AlertWay WARN: Vehicle 23 at 32 km/h, 6 m away - close to you")
+        self.assertEqual(payload["text"]["body"], "PathGuard WARN: Vehicle 23 at 32 km/h, 6 m away - close to you")
         self.assertEqual(ch.sent, 1)
 
     def test_the_same_level_is_not_sent_twice(self):
@@ -97,7 +97,7 @@ class SendingTest(unittest.TestCase):
         danger = dict(ALERT, level="danger", message="Vehicle 23 at 32 km/h, 6 m away - close to you")
         self.assertTrue(ch.on_alert(danger))
         self.assertEqual(len(post.calls), 2)
-        self.assertTrue(post.calls[1][2]["text"]["body"].startswith("AlertWay DANGER:"))
+        self.assertTrue(post.calls[1][2]["text"]["body"].startswith("PathGuard DANGER:"))
 
     def test_the_minimum_interval_stops_a_burst(self):
         post, clock = FakePost(), Clock()
@@ -110,7 +110,7 @@ class SendingTest(unittest.TestCase):
         clock.now += 20
         self.assertTrue(ch.flush())                                  # interval up, danger goes out
         self.assertEqual(len(post.calls), 2)
-        self.assertTrue(post.calls[1][2]["text"]["body"].startswith("AlertWay DANGER:"))
+        self.assertTrue(post.calls[1][2]["text"]["body"].startswith("PathGuard DANGER:"))
 
     def test_a_held_alert_is_the_worst_one_seen(self):
         post, clock = FakePost(), Clock()
@@ -122,7 +122,7 @@ class SendingTest(unittest.TestCase):
         clock.now += 30
         ch.flush()
         self.assertEqual(len(post.calls), 2)
-        self.assertTrue(post.calls[1][2]["text"]["body"].startswith("AlertWay DANGER:"))
+        self.assertTrue(post.calls[1][2]["text"]["body"].startswith("PathGuard DANGER:"))
 
     def test_a_failed_send_is_recorded_and_swallowed(self):
         ch = channel(post=FakePost(fail=True))
@@ -142,11 +142,11 @@ class SendingTest(unittest.TestCase):
 
 class MessageTest(unittest.TestCase):
     def test_the_level_leads_and_the_page_sentence_follows(self):
-        self.assertEqual(message_text(ALERT), "AlertWay WARN: Vehicle 23 at 32 km/h, 6 m away - close to you")
+        self.assertEqual(message_text(ALERT), "PathGuard WARN: Vehicle 23 at 32 km/h, 6 m away - close to you")
 
     def test_an_alert_without_a_sentence_still_names_the_vehicle_and_reason(self):
         text = message_text({"level": "danger", "vehicle": 7, "reason": "wrong way"})
-        self.assertEqual(text, "AlertWay DANGER: Vehicle 7 - wrong way")
+        self.assertEqual(text, "PathGuard DANGER: Vehicle 7 - wrong way")
 
 
 if __name__ == "__main__":

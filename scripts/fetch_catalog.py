@@ -29,7 +29,7 @@ def metres_between(a, b):
 
 
 def main() -> None:
-    request = urllib.request.Request(SOURCE, headers={"User-Agent": "AlertWay/1.0 (+https://github.com/maniisanewbie/roadsafe)"})
+    request = urllib.request.Request(SOURCE, headers={"User-Agent": "PathGuard/1.0 (+https://github.com/maniisanewbie/roadsafe)"})
     with urllib.request.urlopen(request, timeout=30) as response:
         raw = json.loads(response.read().decode())
     cameras = []

@@ -1,4 +1,4 @@
-"""AlertWay: pedestrian-first road conflict detection.
+"""PathGuard: pedestrian-first road conflict detection.
 
 A walker's position is matched to the traffic camera watching them, the
 vehicles that camera sees are measured in metres and metres per second, and
