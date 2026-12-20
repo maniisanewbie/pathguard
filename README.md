@@ -149,6 +149,11 @@ pip install -r requirements.txt
 python -m pathguard run --config configs/urban_junction.json
 ```
 
+If you have the slim archive (`roadsafe-slim.zip`) instead of the full one, the
+detector is not inside it. Run `python scripts/fetch_model.py` once before the
+command above; it downloads the 35 MB model and nothing else. The demo clip is
+in the slim archive, so no second step is needed.
+
 Then open:
 
 - **walker's phone** http://127.0.0.1:8090/phone
