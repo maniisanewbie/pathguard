@@ -153,14 +153,14 @@ def build_parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="command", required=True)
 
     run = sub.add_parser("run", help="run the loop and serve the phone page and console")
-    run.add_argument("--config", default="configs/semi_rural_junction.json")
+    run.add_argument("--config", default="configs/urban_junction.json")
     run.add_argument("--start", type=float, default=None, help="seconds into the footage")
     run.add_argument("--host", default="127.0.0.1")
     run.add_argument("--port", type=int, default=8090)
     run.set_defaults(func=_cmd_run)
 
     chk = sub.add_parser("check", help="check a config's calibration without running it")
-    chk.add_argument("--config", default="configs/semi_rural_junction.json")
+    chk.add_argument("--config", default="configs/urban_junction.json")
     chk.set_defaults(func=_cmd_check)
 
     cal = sub.add_parser("calibrate", help="turn a clip and a traced road axis into a config")
@@ -180,7 +180,7 @@ def build_parser() -> argparse.ArgumentParser:
     cal.set_defaults(func=_cmd_calibrate)
 
     src = sub.add_parser("sources", help="check that configured camera feeds load")
-    src.add_argument("--config", default="configs/semi_rural_junction.json")
+    src.add_argument("--config", default="configs/urban_junction.json")
     src.add_argument("--target", default="", help="check one URL instead of the config's feeds")
     src.add_argument("--timeout", type=float, default=12.0)
     src.add_argument("--json", action="store_true")

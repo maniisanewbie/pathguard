@@ -2,8 +2,11 @@
 
 Measured on a laptop CPU (no GPU), on recorded footage from a signalised
 junction, sampling about 6 frames per second of footage. The target setting is
-semi-rural: a highway or state road through a town, with junctions, chowks and
-crossings where people walk.
+an **urban junction in an Indian city**: a signalised chowk or an uncontrolled
+crossing where people cross all day, with the footpath blocked, occupied or
+missing at the corner, and dense mixed traffic. The footage itself is a US
+junction from a public traffic camera; the geometry, the walking route and the
+thresholds are configured for an Indian urban crossing.
 
 ## What works
 
@@ -66,8 +69,8 @@ one signal among several, not the gate.
 
 ## Why a junction is the right place for this
 
-The failure that matters is a vehicle nobody saw coming. On an open stretch
-there is no camera to see it with. At a junction, a chowk or a highway crossing
+The failure that matters is a vehicle nobody saw coming. Between junctions
+there is no camera to see it with. At a junction, a chowk or a marked crossing
 there is already a camera, a pole and power, because that is where traffic is
 counted, signals run and people cross. The system is built for the place where
 the camera and the pedestrian are in the same frame.

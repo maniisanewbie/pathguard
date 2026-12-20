@@ -14,7 +14,7 @@ The demo clip (`data/demo_junction.mp4`, 8 MB) and the detector model
 (`models/yolox.onnx`, 35 MB) are committed, so the build needs no download step
 and no network. A reviewer, a judge or a container host gets the same bytes.
 
-The build runs `python -m pathguard check --config configs/semi_rural_junction.json`
+The build runs `python -m pathguard check --config configs/urban_junction.json`
 and fails if the calibration checks fail. An image that cannot be trusted to
 produce honest numbers is not published.
 

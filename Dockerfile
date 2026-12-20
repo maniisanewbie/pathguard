@@ -18,8 +18,8 @@ RUN pip install -r requirements.txt
 COPY . .
 
 # Fail the build, not the demo, if a config cannot be trusted.
-RUN python -m pathguard check --config configs/semi_rural_junction.json
+RUN python -m pathguard check --config configs/urban_junction.json
 
 EXPOSE 8090
 
-CMD ["python", "-m", "pathguard", "run", "--config", "configs/semi_rural_junction.json", "--host", "0.0.0.0", "--port", "8090"]
+CMD ["python", "-m", "pathguard", "run", "--config", "configs/urban_junction.json", "--host", "0.0.0.0", "--port", "8090"]

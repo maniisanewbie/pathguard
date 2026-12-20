@@ -14,8 +14,8 @@ lead the moment one exists.
 
 
 Every feed below was fetched through the code, not just looked at, with
-`python -m pathguard sources --config configs/semi_rural_junction.json`. A feed only goes into
-`configs/semi_rural_junction.json` if it loads without an account.
+`python -m pathguard sources --config configs/urban_junction.json`. A feed only goes into
+`configs/urban_junction.json` if it loads without an account.
 
 | Feed | Kind | Loads | Terms |
 | --- | --- | --- | --- |
@@ -48,8 +48,9 @@ cross-camera handoff real rather than staged. Daylight recaptures are what the
 current run waits on.
 
 The US-50 pair at Placerville is the other clean video source: Caltrans public
-domain, two real cameras on one road with published coordinates and a town-edge
-junction, which fits the semi-rural case closely. Whether it or the E6 pair
+domain, two real cameras on one road with published coordinates and a junction at
+the edge of a town. That is the junction case, though quieter and better ordered
+than the Indian urban crossing this is configured for. Whether it or the E6 pair
 leads is decided by which one calibrates more defensibly on the daylight
 captures, not by which arrived first.
 

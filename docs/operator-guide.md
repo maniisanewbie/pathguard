@@ -4,7 +4,7 @@ For the person at the control room, not for the person who built it.
 
 ## Starting it
 
-    python -m pathguard run --config configs/semi_rural_junction.json
+    python -m pathguard run --config configs/urban_junction.json
 
 Then open two pages:
 

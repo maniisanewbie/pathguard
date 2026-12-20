@@ -8,22 +8,28 @@ to reach them.
 Built for the IIT Madras CoERS / PanIIT **Road Safety Innovation Challenge 2027**,
 theme: **"Protecting Two-Wheeler Riders and Pedestrians"**.
 
-**The safety outcome, first:** a pedestrian walking along or across a semi-rural
-highway gets a warning on their own phone, in seconds, when a vehicle near them
-is closing, speeding, coming the wrong way, drifting towards them, running dark,
-or simply too close. The point is not to measure traffic. It is to give the
-person in the road the few seconds in which they can still step back, stop, or
-wait. Traffic cameras are the sensor this uses, not the thing it produces.
+**The safety outcome, first:** a pedestrian crossing at a busy urban junction,
+or walking the last stretch of footpath to reach it, gets a warning on their own
+phone, in seconds, when a vehicle near them is closing, speeding, coming the
+wrong way, drifting towards them, running dark, or simply too close. The point
+is not to measure traffic. It is to give the person in the road the few seconds
+in which they can still step back, stop, or wait. Traffic cameras are the sensor this uses, not the thing it produces.
 
 ---
 
 ## 1. The problem
 
-The road this is built for is **semi-rural**: a highway or state road running
-through a town or village. Junctions, chowks, T-points and highway crossings
-where people walk and cross every day, no footpath on either side, and real
-traffic through the middle of it: two-wheelers, autos, trucks, buses, shops at
-the edge of the carriageway.
+The road this is built for is an **urban junction in an Indian city**: a
+signalised chowk, or an uncontrolled crossing where people cross all day. The
+footpath is there, but at the corner it is blocked, occupied or broken: a parked
+van, a stall, a stretch of paving dug up and left. So people step off the kerb
+and into the carriageway to get around it, and the crossing they use is the one
+the traffic is turning across.
+
+The traffic is dense and mixed - two-wheelers filtering, autos, buses, cars, all
+close together - and the dangerous moves come out of that density: a vehicle
+turning across the crossing, a vehicle jumping the signal, a two-wheeler passing
+the queue on the inside.
 
 A pedestrian there is the most exposed road user and has the least information.
 A camera at the junction already sees the vehicle that is about to reach them;
@@ -32,7 +38,7 @@ red-light cameras punish a driver *after* the event. PathGuard is aimed at the
 gap before it: the few seconds in which the person in the road can still act.
 
 The coverage argument is the reason this shape of problem is worth solving with
-cameras. On an open stretch there is nothing to watch. At a junction, a chowk or
+cameras. Between junctions there is nothing to watch. At a junction, a chowk or
 a crossing there is a camera, a pole and a power supply already, because that is
 where the traffic is counted, the signals run and the police look. PathGuard
 uses the cameras that exist where people actually cross.
@@ -140,7 +146,7 @@ cd roadsafe
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
-python -m pathguard run --config configs/semi_rural_junction.json
+python -m pathguard run --config configs/urban_junction.json
 ```
 
 Then open:
@@ -156,7 +162,7 @@ work; neither is needed to run the demo.
 Check that the configured live feeds load:
 
 ```bash
-python -m pathguard check --config configs/semi_rural_junction.json
+python -m pathguard check --config configs/urban_junction.json
 ```
 
 Add a junction, from a clip and a traced road axis:
@@ -188,6 +194,11 @@ presented as camera footage; where it appears at all it is human context in the
 recorded demo, and it is labelled as such. Every qualifying camera we have is
 outside India, which is the honest consequence of that rule.
 
+The footage the demo runs on is a **US junction from a public traffic camera**
+(City of Bellevue, `150th Ave NE at Eastgate`, 11 Sep 2017). The geometry, the
+walking route and the thresholds are configured for an Indian urban crossing;
+the clip is what a camera at such a crossing would see, not a picture of one.
+
 Total spend: **zero**.
 
 The public feeds we checked, their terms, and which are live video versus stills
@@ -218,6 +229,10 @@ Failing, in the order that matters:
   over one stretch of road, and the handover between them is real, but it is the
   same scene from a second crop rather than two different places. A deployment
   puts the same code on two real cameras on two stretches of the same road.
+- **The footage is not an Indian junction.** It is a US junction from a public
+  traffic camera. The geometry, the walking route and the thresholds are
+  configured for an Indian urban crossing, but the road and the vehicles in
+  frame are American, and the mix of traffic is not the mix this is built for.
 - **The banner outlives the risk on purpose.** A raised level stays on the phone for at least
   3.5 s so it can be read, and a higher level interrupts it. The hold is display only; the
   risk, the level changes and the alert history underneath are unchanged.
@@ -264,7 +279,7 @@ pathguard/
   calibrate.py     a traced axis and one measured length become a config
   sources/         file, stream and still cameras behind one interface
   web/             the phone page, the console, the JSON and MJPEG endpoints
-configs/semi_rural_junction.json  camera, road calibration, walker, thresholds, feeds
+configs/urban_junction.json  camera, road calibration, walker, thresholds, feeds
 scripts/           model and footage download
 tests/             98 tests: geometry, speed, tracking, risk, config, sources, engine
 docs/              sources.md, results.md, calibration.md, operator-guide.md,

@@ -3,7 +3,7 @@
 One screen per line, in the order that tells the loop. Everything here runs from
 the repository; nothing needs a second machine or an account.
 
-0. **Before recording.** `python -m pathguard run --config configs/semi_rural_junction.json`. Nothing to download: the clip and the model are in the repository. Leave it running. Two windows: `/phone` (walker) and `/console` (operator). If either page is blank, the engine is still loading the model; wait ten seconds.
+0. **Before recording.** `python -m pathguard run --config configs/urban_junction.json`. Nothing to download: the clip and the model are in the repository. Leave it running. Two windows: `/phone` (walker) and `/console` (operator). If either page is blank, the engine is still loading the model; wait ten seconds.
 1. **Console, quiet.** `http://127.0.0.1:8090/console`. Say what is on screen: the junction, boxes on the vehicles, the walker marker, the vehicle table. Risk should read CLEAR at this moment; if it does not, wait for the next quiet stretch.
 2. **Phone, quiet.** `http://127.0.0.1:8090/phone` at phone width. Position along the road, distance to the crossing, camera name, feed type. Nothing red yet.
 3. **The alert.** Keep the phone in frame and wait for the banner to turn amber or red. It fires on its own within a few seconds of traffic closing. Read the sentence aloud: vehicle, speed, distance, and the reason ("conflict path", "speeding", "wrong way", "close to you").

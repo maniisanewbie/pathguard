@@ -13,7 +13,7 @@ affects.
    approaching vehicle into a wrong-way vehicle, which the wrong-way signal will
    then report, correctly but uselessly.
 2. Pick one ruler in the frame and state it:
-   - lane width (3.0-3.5 m on an Indian state road, 3.65 m on a highway),
+   - lane width (3.0-3.5 m on an Indian city street, 3.65 m on a highway),
    - the junction mouth or a marked crossing,
    - a gantry span,
    - the centre-line dash cycle (a standard pattern, so a published number),

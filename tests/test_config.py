@@ -129,7 +129,7 @@ class ConfigTest(unittest.TestCase):
             load_config(path)
 
     def test_demo_config_loads(self):
-        cfg = load_config("configs/semi_rural_junction.json")
+        cfg = load_config("configs/urban_junction.json")
         self.assertEqual(cfg.cameras[0].source.kind, "file")
         self.assertTrue(os.path.isabs(cfg.cameras[0].source.path))
         self.assertGreater(len(cfg.cameras[0].road.stations), 2)
