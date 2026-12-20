@@ -13,6 +13,6 @@ the repository; nothing needs a second machine or an account.
 
 ## Notes for the person recording
 
-- The clip loops, so the run does not end. It is 2 minutes of recorded junction footage, not a live feed.
+- The clip loops, so the run does not end. It is recorded junction footage, not a live feed: `data/bellevue_noon.mp4`, the City of Bellevue `150th Ave NE at Eastgate` camera of 11 Sep 2017, started at 300 s by the config. The source file is long; the config's offset is what makes it the junction stretch.
 - Alerts depend on traffic in the clip; if two minutes pass with no alert, restart with `--start 300` and wait again.
 - If a config or clip is missing, the run stops with a message naming the file. That is the documented fetch step, not a bug.

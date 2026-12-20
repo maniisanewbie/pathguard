@@ -126,8 +126,10 @@ console prints it.
 
 ## 4. Setup and run
 
-Requires Python 3.10 or newer. CPU only, no GPU, no API keys. Verified by
-cloning the repository into an empty directory and following only these steps.
+Requires Python 3.10 or newer. CPU only, no GPU, no API keys. The run path below
+was verified by cloning the repository into an empty directory with the model and
+clip already in place; the two download scripts have not yet been re-tested end to
+end from a clean machine.
 
 ```bash
 git clone https://github.com/maniisanewbie/roadsafe
