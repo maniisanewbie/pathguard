@@ -250,9 +250,10 @@ Full detail: [`docs/results.md`](docs/results.md).
 - Deployment: [`docs/deployment.md`](docs/deployment.md)
 - Screenshots: [`docs/img/phone.png`](docs/img/phone.png),
   [`docs/img/console.png`](docs/img/console.png)
-- Recorded walkthrough (69 s): the console tracking vehicles in the camera view, a
-  walker's phone raising a warning, and the handover from one camera to the next, all
-  captured from this build: https://drive.google.com/file/d/1fDd8FD40FjumrWM4OUsIYSCy98Bh1h7n/view
+- Recorded walkthrough (69 s), in this repository:
+  [`docs/media/demo.mp4`](docs/media/demo.mp4) - the console tracking vehicles in the
+  camera view, a walker's phone raising a warning, and the handover from one camera to
+  the next, all captured from this build.
 
 ## 8. Who built what
 
