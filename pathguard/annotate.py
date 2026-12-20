@@ -1,28 +1,26 @@
 """Drawing on the camera frame: what the operator console shows.
 
 Kept apart from the loop so the loop stays about measuring. Every mark here is
-a fact from the state - a tracked box, the walker's station, the crossing -
-never decoration that implies more than the system knows.
+a fact from the state - a tracked box, the walker's station, the crossing - never
+decoration that implies more than the system knows. In presence mode the frame
+says so in its own strip, because a still cannot measure a speed.
 """
 from __future__ import annotations
 
-from typing import Dict, Iterable, Tuple
+from typing import Iterable, Optional, Tuple
 
 import cv2
 import numpy as np
 
 from .config import CameraConfig
-from .geometry import RoadAxis, in_region
-from .risk import RANK, Risk, Vehicle
+from .geometry import RoadAxis
+from .risk import Vehicle
 
 CYAN = (235, 206, 52)
 WHITE = (240, 240, 240)
 GREY = (150, 150, 150)
-RED = (73, 81, 248)
 AMBER = (62, 136, 240)
 GREEN = (142, 207, 62)
-
-LEVEL_COLOURS = {"clear": GREEN, "watch": (65, 179, 227), "warn": AMBER, "danger": RED}
 MAX_LABELS = 8
 
 
@@ -38,19 +36,17 @@ def annotate(
     frame: np.ndarray,
     camera: CameraConfig,
     road: RoadAxis,
-    walker_station_m: float,
+    walker_station_m: Optional[float],
     crossing_station_m: float,
     vehicles: Iterable[Vehicle],
-    risk: Risk,
-    source_kind: str,
+    mode: str,
 ) -> np.ndarray:
-    """Return a copy of the frame with tracks, the walker and the risk drawn."""
+    """Return a copy of the frame with tracks, the walker and the mode drawn."""
     img = frame.copy()
     h, w = img.shape[:2]
     roi = camera.roi
 
-    # Burned-in overlays from the source are covered rather than pretended away:
-    # what is behind them is the camera's own timestamp, and ours says the same.
+    # Burned-in overlays from the source are covered rather than pretended away.
     for mx, my, mw, mh in camera.mask:
         cv2.rectangle(img, (mx, my), (mx + mw, my + mh), (14, 18, 24), -1)
 
@@ -70,14 +66,15 @@ def annotate(
     tracked = sorted(vehicles, key=lambda v: (v.box[2] - v.box[0]) * (v.box[3] - v.box[1]), reverse=True)
     for i, v in enumerate(tracked):
         x1, y1, x2, y2 = (int(v.box[0]), int(v.box[1]), int(v.box[2]), int(v.box[3]))
-        moving = v.speed_mps * 3.6 >= 7.0
+        moving = mode == "presence" or abs(v.speed_mps * 3.6) >= 7.0
         colour = AMBER if moving else GREY
         cv2.rectangle(img, (x1, y1), (x2, y2), colour, 2 if moving else 1)
         if i < MAX_LABELS and moving and (x2 - x1) > 24 and (y2 - y1) > 18:
-            _label(img, f"#{v.track_id} {v.speed_kmh:.0f}", (x1, max(12, y1 - 4)), colour)
+            label = f"#{v.track_id}" if mode == "presence" else f"#{v.track_id} {v.speed_kmh:.0f}"
+            _label(img, label, (x1, max(40, y1 - 4)), colour)
 
-    # The walker: their station projected back onto the image.
-    if road.stations is not None:
+    # The walker, when this camera's stretch is the one they are in.
+    if walker_station_m is not None and road.stations is not None:
         lo, hi = road.station_range
         if lo <= walker_station_m <= hi:
             wx, wy = road.point_at(walker_station_m)
@@ -86,26 +83,17 @@ def annotate(
                 cv2.circle(img, (int(wx), int(wy)), 9, CYAN, 2)
                 cv2.circle(img, (int(wx), int(wy)), 3, CYAN, -1)
                 _label(img, "walker", (int(wx) + 15, int(wy) + 5), CYAN)
-            else:
-                _label(img, f"walker {walker_station_m:.0f} m (off frame)", (12, h - 16), CYAN)
 
-    # One strip along the top: the camera on the left, the risk on the right.
+    # One strip along the top: what this camera is, and what it can measure.
     strip = img.copy()
     cv2.rectangle(strip, (0, 0), (w, 34), (14, 18, 24), -1)
     img = cv2.addWeighted(strip, 0.85, img, 0.15, 0)
-    colour = LEVEL_COLOURS.get(risk.level, GREY)
-    caption = f"{camera.id} {camera.name}  |  {source_kind}"
+    caption = f"{camera.id} {camera.name}  |  {mode}"
     if camera.note:
         caption += f"  |  {camera.note}"
-    cv2.putText(
-        img, caption,
-        (12, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.45, GREY, 1, cv2.LINE_AA,
-    )
-    head = risk.level.upper()
-    if risk.ttc_s is not None:
-        head += f"  {risk.ttc_s:.1f} s"
-    tail = f"   {risk.message}" if risk.actionable else ""
-    text = head + tail
+    cv2.putText(img, caption, (12, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.45, GREY, 1, cv2.LINE_AA)
+    text = "PRESENCE ONLY - no speed" if mode == "presence" else "MEASURED - speed and time to conflict"
+    colour = AMBER if mode == "presence" else GREEN
     (tw, _), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
     cv2.putText(img, text, (w - tw - 14, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.5, colour, 1, cv2.LINE_AA)
     return img

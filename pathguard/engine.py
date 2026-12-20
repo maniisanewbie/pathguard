@@ -1,35 +1,42 @@
-"""The loop: frames in, state out.
+"""The loop: cameras in, state out.
 
-One thread reads the camera, detects and tracks vehicles, projects them onto
-the road axis, measures their speed, scores the walker's risk and publishes a
-snapshot for the two pages. Nothing here knows about HTTP.
+One worker thread per camera reads frames, detects and tracks vehicles, and
+projects them onto that camera's road axis. One scorer thread decides which
+camera is watching the walker, scores the risk from that camera's vehicles, and
+records the handover when the walker walks into the next camera's stretch.
+
+A camera whose source is a refreshing still cannot measure motion: one frame per
+refresh is not a speed. Those cameras run in presence mode, and everything that
+needs a speed or a countdown is switched off for them rather than estimated.
 """
 from __future__ import annotations
 
 import threading
 import time
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 import cv2
 import numpy as np
 
 from .annotate import annotate
-from .config import AppConfig
+from .config import AppConfig, CameraConfig
 from .detection import VEHICLE_CLASS_IDS, Detector
 from .geometry import RoadAxis, in_region, station_to_latlon
-from .risk import Risk, Vehicle, assess, is_escalation, refresh
+from .risk import Risk, Vehicle, assess, assess_presence, is_escalation, refresh
 from .sources import CameraSource, open_source
 from .speed import SpeedEstimator
 from .tracking import Tracker
 
 STALE_AFTER_S = 2.0
-ALERT_HISTORY = 8
+ALERT_HISTORY = 20
+HANDOFF_HISTORY = 20
+SCORE_HZ = 10.0
 
 
 @dataclass
 class Walker:
-    """A pedestrian walking the footway towards a marked crossing."""
+    """A pedestrian walking the corridor towards a marked crossing."""
 
     station_m: float = 160.0
     speed_mps: float = 1.35
@@ -46,11 +53,26 @@ class Walker:
         self.station_m += self.speed_mps * dt
         if self.station_m > self.route_end_m:
             self.station_m = self.route_start_m
-        self.state = "crossing" if abs(self.station_m - self.crossing_m) < 12 else "walking"
+        self.state = "crossing" if abs(self.crossing_m - self.station_m) < 12 else "walking"
 
     @property
     def distance_to_crossing_m(self) -> float:
         return abs(self.crossing_m - self.station_m)
+
+
+@dataclass
+class CameraState:
+    """What one camera worker publishes."""
+
+    camera: CameraConfig
+    mode: str                       # "measured" or "presence"
+    vehicles: Dict[int, Vehicle] = field(default_factory=dict)
+    frame_jpeg: Optional[bytes] = None
+    fps: float = 0.0
+    frames: int = 0
+    updated_at: float = 0.0
+    last_refresh_s: Optional[float] = None   # for a still camera: seconds between frames
+    source_t: Optional[float] = None         # the source's own clock, in seconds
 
 
 class LiveState:
@@ -66,25 +88,18 @@ class LiveState:
             route_start_m=cfg.walker.route_start_m,
             route_end_m=cfg.walker.route_end_m,
         )
-        self.vehicles: Dict[int, Vehicle] = {}
+        self.cameras: Dict[str, CameraState] = {}
+        self.active_camera_id: str = cfg.cameras[0].id
         self.risk = Risk()
         self.alert_risk: Optional[Risk] = None
         self.alert_at = 0.0
         self.frame_risk: Optional[Risk] = None
-        self.frame_jpeg: Optional[bytes] = None
         self.alert_history: List[dict] = []
+        self.handoffs: List[dict] = []
         self.updated_at = time.time()
-        self.fps = 0.0
-        self.frames = 0
-        self.source_kind = cfg.camera.source.kind
-        self.source_label = ""
 
+    # -- the one view every surface reads ---------------------------------
     def display_risk(self, now: Optional[float] = None) -> Risk:
-        """What every surface shows: the live risk, or the alert still being held.
-
-        The frame, the phone and the console all read this, so they cannot
-        contradict each other.
-        """
         now = time.time() if now is None else now
         if self.risk.actionable:
             return self.risk
@@ -92,46 +107,34 @@ class LiveState:
             return self.alert_risk
         return self.risk
 
+    def active(self) -> CameraState:
+        return self.cameras[self.active_camera_id]
+
     def snapshot(self) -> dict:
         with self.lock:
             now = time.time()
-            cam = self.cfg.camera
+            cam = self.cfg.camera(self.active_camera_id)
+            state = self.cameras[self.active_camera_id]
             if cam.has_coordinates:
                 self.walker.lat, self.walker.lon = station_to_latlon(
-                    self.walker.station_m,
-                    self.walker.crossing_m,
-                    cam.lat,
-                    cam.lon,
-                    self.cfg.road.bearing_deg,
+                    self.walker.station_m, cam.covers_m[0], cam.lat, cam.lon, cam.road.bearing_deg
                 )
             else:
                 self.walker.lat = self.walker.lon = None
+            shown = self.frame_risk or self.display_risk(now)
             vehicles = [
                 {
                     "id": v.track_id,
                     "station_m": round(v.station_m, 1),
                     "offset_m": round(v.offset_m, 1),
-                    "speed_kmh": round(v.speed_kmh, 0),
+                    "speed_kmh": None if state.mode == "presence" else round(v.speed_kmh, 0),
                     "gap_m": round(self.walker.station_m - v.station_m, 1),
-                    "moving": v.speed_kmh >= 7.0,
+                    # A vehicle going the wrong way is moving; it is not parked.
+                    "moving": state.mode == "presence" or abs(v.speed_kmh) >= 7.0,
                 }
-                for v in self.vehicles.values()
+                for v in state.vehicles.values()
             ]
             vehicles.sort(key=lambda v: (v["gap_m"] < 0, abs(v["gap_m"])))
-            shown = self.frame_risk or self.display_risk(now)
-            risk = {
-                "level": shown.level,
-                "held": shown.level != self.risk.level,
-                "ttc_s": shown.ttc_s,
-                "gap_m": shown.gap_m,
-                "vehicle_id": shown.vehicle_id,
-                "speed_kmh": None if shown.speed_kmh is None else round(shown.speed_kmh),
-                "message": shown.message,
-                "reason": shown.reason,
-                "signals": [sig.name for sig in shown.signals],
-                "live_level": self.risk.level,
-                "age_s": round(now - self.updated_at, 1),
-            }
             return {
                 "t": round(now, 2),
                 "walker": {
@@ -147,29 +150,56 @@ class LiveState:
                     "name": cam.name,
                     "lat": cam.lat,
                     "lon": cam.lon,
-                    "source_kind": self.source_kind,
-                    "source_label": self.source_label,
+                    "mode": state.mode,
+                    "source_kind": cam.source.kind,
+                    "source_label": cam.source.label if hasattr(cam.source, "label") else cam.source.kind,
+                    "note": cam.note,
+                    "covers_m": [cam.covers_m[0], cam.covers_m[1]],
+                    "refresh_s": state.last_refresh_s if state.mode == "presence" else None,
                 },
-                "risk": risk,
+                "cameras": [
+                    {
+                        "id": c.id,
+                        "name": c.name,
+                        "mode": self.cameras[c.id].mode,
+                        "covers_m": [c.covers_m[0], c.covers_m[1]],
+                        "active": c.id == self.active_camera_id,
+                        "fps": round(self.cameras[c.id].fps, 1),
+                        "vehicles": len(self.cameras[c.id].vehicles),
+                        "refresh_s": self.cameras[c.id].last_refresh_s,
+                    }
+                    for c in self.cfg.cameras
+                ],
+                "risk": {
+                    "level": shown.level,
+                    "held": shown.level != self.risk.level,
+                    "mode": state.mode,
+                    "ttc_s": shown.ttc_s,
+                    "gap_m": shown.gap_m,
+                    "vehicle_id": shown.vehicle_id,
+                    "speed_kmh": None if state.mode == "presence" else shown.speed_kmh,
+                    "message": shown.message,
+                    "reason": shown.reason,
+                    "signals": [sig.name for sig in shown.signals],
+                    "live_level": self.risk.level,
+                    "age_s": round(now - self.updated_at, 1),
+                },
                 "vehicles": vehicles[:10],
                 "vehicle_count": len(vehicles),
-                "alerts": self.alert_history[-6:],
-                "fps": round(self.fps, 1),
-                "frames": self.frames,
+                "alerts": self.alert_history[-8:],
+                "handoffs": self.handoffs[-5:],
+                "fps": round(state.fps, 1),
             }
 
 
-class Engine:
-    """Reads the camera, tracks vehicles, and scores risk for the walker."""
+class CameraWorker:
+    """Reads one camera and publishes what it sees."""
 
-    def __init__(
-        self,
-        cfg: AppConfig,
-        source: Optional[CameraSource] = None,
-        detector: Optional[Detector] = None,
-    ) -> None:
+    def __init__(self, cfg: AppConfig, camera: CameraConfig, detector: Optional[Detector] = None,
+                 source: Optional[CameraSource] = None) -> None:
         self.cfg = cfg
-        self.source = source or open_source(cfg.camera.source, cfg.camera.id)
+        self.camera = camera
+        self.source = source or open_source(camera.source, camera.id)
         self.detector = detector or Detector(
             cfg.detector.model,
             input_size=cfg.detector.input_size,
@@ -177,21 +207,27 @@ class Engine:
             nms_threshold=cfg.detector.nms_threshold,
             classes=VEHICLE_CLASS_IDS,
         )
-        self.road = RoadAxis(
-            cfg.road.points, stations=cfg.road.stations
-        )
+        self.road = RoadAxis(camera.road.points, stations=camera.road.stations)
         self.tracker = Tracker()
         self.speeds: Dict[int, SpeedEstimator] = {}
         self.laterals: Dict[int, SpeedEstimator] = {}
-        self.state = LiveState(cfg)
-        self.state.source_label = self.source.label
+        # The mode comes from the source actually opened, not from the config's
+        # wish: a still cannot measure motion, whatever the config calls it.
+        self.state = CameraState(
+            camera=camera,
+            mode="measured" if self.source.kind in ("file", "stream") else "presence",
+        )
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
-        self._last_clock: Optional[float] = None
+        self._last_frame_at: Optional[float] = None
+        self.walker_station_m: Optional[float] = None   # set by the scorer
 
-    # -- lifecycle -----------------------------------------------------
+    @property
+    def measured(self) -> bool:
+        return self.state.mode == "measured"
+
     def start(self) -> None:
-        self._thread = threading.Thread(target=self._run, name="pathguard-engine", daemon=True)
+        self._thread = threading.Thread(target=self._run, name=f"pathguard-{self.camera.id}", daemon=True)
         self._thread.start()
 
     def stop(self) -> None:
@@ -200,7 +236,6 @@ class Engine:
             self._thread.join(timeout=3.0)
         self.source.close()
 
-    # -- the loop ------------------------------------------------------
     def _run(self) -> None:
         frames_done = 0
         last_wall = time.time()
@@ -208,25 +243,22 @@ class Engine:
             for frame in self.source.frames():
                 if self._stop.is_set():
                     break
-                clock = frame.wall if self.source.is_live else frame.t
-                if self._last_clock is not None:
-                    with self.state.lock:
-                        self.state.walker.step(clock - self._last_clock)
-                self._last_clock = clock
-                self._process(frame.image, frame.t)
-                frames_done += 1
                 now = time.time()
+                if self._last_frame_at is not None:
+                    self.state.last_refresh_s = round(now - self._last_frame_at, 1)
+                self._last_frame_at = now
+                self.process(frame.image, frame.t)
+                frames_done += 1
                 if now - last_wall >= 1.0:
-                    with self.state.lock:
-                        self.state.fps = frames_done / (now - last_wall)
-                        self.state.frames += frames_done
+                    self.state.fps = frames_done / (now - last_wall)
+                    self.state.frames += frames_done
                     frames_done = 0
                     last_wall = now
         finally:
             self.source.close()
 
-    def _process(self, frame: np.ndarray, t: float) -> None:
-        cam = self.cfg.camera
+    def process(self, frame: np.ndarray, t: float) -> None:
+        cam = self.camera
         if cam.trim_bottom:
             frame = frame[: frame.shape[0] - cam.trim_bottom]
         x, y, w, h = cam.roi
@@ -242,77 +274,175 @@ class Engine:
         night = float(grey.mean()) < self.cfg.risk.night_brightness
 
         now = time.time()
-        with self.state.lock:
-            seen = set()
-            for tr in tracks:
-                seen.add(tr.track_id)
-                station, offset = self.road.project(*tr.ground)
+        seen = set()
+        for tr in tracks:
+            seen.add(tr.track_id)
+            station, offset = self.road.project(*tr.ground)
+            if self.measured:
                 est = self.speeds.setdefault(tr.track_id, SpeedEstimator())
                 est.add(t, station)
-                lat = self.laterals.setdefault(tr.track_id, SpeedEstimator())
-                lat.add(t, offset)
                 speed = est.speed()
                 if speed is None:
                     continue          # not enough motion yet to claim a speed
-                x1, y1, x2, y2 = (int(max(0, tr.box[0])), int(max(0, tr.box[1])),
-                                  int(min(frame.shape[1] - 1, tr.box[2])), int(min(frame.shape[0] - 1, tr.box[3])))
-                unlit = False
-                if night and x2 > x1 + 4 and y2 > y1 + 4:
-                    patch = grey[y1:y2, x1:x2]
-                    unlit = float(np.percentile(patch, 95)) < self.cfg.risk.unlit_box_brightness
-                self.state.vehicles[tr.track_id] = Vehicle(
-                    track_id=tr.track_id,
-                    station_m=station,
-                    offset_m=offset,
-                    speed_mps=speed,
-                    box=tr.box,
-                    seen_at=now,
-                    offset_mps=lat.speed() or 0.0,
-                    unlit=unlit,
-                )
-            # A track that has gone away takes its vehicle and its history with it.
-            for vid in [v for v, veh in self.state.vehicles.items() if v not in seen and now - veh.seen_at > STALE_AFTER_S]:
-                del self.state.vehicles[vid]
-            for vid in [v for v in self.speeds if v not in seen]:
-                del self.speeds[vid]
-            for vid in [v for v in self.laterals if v not in seen]:
-                del self.laterals[vid]
-            self._score(now, night)
-            self.state.updated_at = now
-            walker_station = self.state.walker.station_m
-            vehicles = list(self.state.vehicles.values())
-            risk = refresh(self.state.display_risk(now), walker_station, vehicles, night)
-            # The pages describe the frame on screen, so they quote its risk.
-            self.state.frame_risk = risk
+                lat = self.laterals.setdefault(tr.track_id, SpeedEstimator())
+                lat.add(t, offset)
+                offset_mps = lat.speed() or 0.0
+            else:
+                speed = 0.0           # a still cannot measure it, and we do not invent it
+                offset_mps = 0.0
+            x1, y1 = int(max(0, tr.box[0])), int(max(0, tr.box[1]))
+            x2, y2 = int(min(frame.shape[1] - 1, tr.box[2])), int(min(frame.shape[0] - 1, tr.box[3]))
+            unlit = False
+            if night and x2 > x1 + 4 and y2 > y1 + 4:
+                unlit = float(np.percentile(grey[y1:y2, x1:x2], 95)) < self.cfg.risk.unlit_box_brightness
+            self.state.vehicles[tr.track_id] = Vehicle(
+                track_id=tr.track_id,
+                station_m=station,
+                offset_m=offset,
+                speed_mps=speed,
+                box=tr.box,
+                seen_at=now,
+                offset_mps=offset_mps,
+                unlit=unlit,
+            )
+        for vid in [v for v, veh in self.state.vehicles.items() if v not in seen and now - veh.seen_at > STALE_AFTER_S]:
+            del self.state.vehicles[vid]
+        for vid in [v for v in self.speeds if v not in seen]:
+            del self.speeds[vid]
+        for vid in [v for v in self.laterals if v not in seen]:
+            del self.laterals[vid]
+        self.state.updated_at = now
+        self.state.source_t = t
 
         drawn = annotate(
-            frame, cam, self.road, walker_station,
-            self.cfg.walker.crossing_m, vehicles, risk, self.state.source_kind,
+            frame, cam, self.road, self.walker_station_m, self.cfg.walker.crossing_m,
+            list(self.state.vehicles.values()), self.state.mode,
         )
         ok, jpg = cv2.imencode(".jpg", drawn, [int(cv2.IMWRITE_JPEG_QUALITY), 82])
         if ok:
-            with self.state.lock:
-                self.state.frame_jpeg = jpg.tobytes()
+            self.state.frame_jpeg = jpg.tobytes()
 
-    def _score(self, now: float, night: bool = False) -> None:
-        """Score the walker's risk and log the escalations. Caller holds the lock."""
-        previous = self.state.risk.level
-        risk = assess(self.state.walker.station_m, self.state.vehicles.values(), self.cfg.risk, night)
-        self.state.risk = risk
-        if risk.actionable:
-            self.state.alert_risk = risk
-            self.state.alert_at = now
-        if is_escalation(previous, risk.level):
-            self.state.alert_history.append(
-                {
-                    "t": round(now, 1),
-                    "level": risk.level,
-                    "ttc_s": None if risk.ttc_s is None else round(risk.ttc_s, 1),
-                    "gap_m": None if risk.gap_m is None else round(risk.gap_m, 0),
-                    "vehicle": risk.vehicle_id,
-                    "reason": risk.reason,
-                    "signals": [s.name for s in risk.signals],
-                    "speed_kmh": None if risk.speed_kmh is None else round(risk.speed_kmh, 0),
-                }
-            )
-            del self.state.alert_history[:-ALERT_HISTORY]
+
+class Engine:
+    """Runs every camera, and scores the walker's risk from the one watching them."""
+
+    def __init__(
+        self,
+        cfg: AppConfig,
+        sources: Optional[Dict[str, CameraSource]] = None,
+        detector: Optional[Detector] = None,
+    ) -> None:
+        self.cfg = cfg
+        self.state = LiveState(cfg)
+        self.workers: Dict[str, CameraWorker] = {}
+        for cam in cfg.cameras:
+            worker = CameraWorker(cfg, cam, detector=detector, source=(sources or {}).get(cam.id))
+            self.workers[cam.id] = worker
+            self.state.cameras[cam.id] = worker.state
+        self.state.active_camera_id = cfg.camera_for(cfg.walker.start_m).id
+        self._stop = threading.Event()
+        self._threads: List[threading.Thread] = []
+        self._walker_clock: Optional[float] = None
+        self._walker_camera: Optional[str] = None
+
+    # -- lifecycle -----------------------------------------------------
+    def start(self) -> None:
+        for worker in self.workers.values():
+            worker.start()
+        scorer = threading.Thread(target=self._score_loop, name="pathguard-scorer", daemon=True)
+        self._threads.append(scorer)
+        scorer.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        for worker in self.workers.values():
+            worker.stop()
+        for thread in self._threads:
+            thread.join(timeout=2.0)
+
+    # -- scoring -------------------------------------------------------
+    def _score_loop(self) -> None:
+        last = time.time()
+        while not self._stop.is_set():
+            now = time.time()
+            self.score(now - last)
+            last = now
+            time.sleep(1.0 / SCORE_HZ)
+
+    def _walker_dt(self, wall_dt: float) -> float:
+        """How far the walker moves this tick.
+
+        For a recorded camera the walker keeps footage time, so the scene and the
+        pedestrian stay in step even when the machine processes slower than real
+        time. For a live camera footage time does not exist, so wall time is the
+        only honest clock.
+        """
+        worker = self.workers[self.state.active_camera_id]
+        if worker.state.mode == "presence" or worker.source.kind != "file":
+            return wall_dt
+        source_t = worker.state.source_t
+        if source_t is None:
+            return 0.0
+        if self._walker_clock is None or self._walker_camera != self.state.active_camera_id:
+            self._walker_clock = source_t
+            self._walker_camera = self.state.active_camera_id
+            return 0.0
+        delta = source_t - self._walker_clock
+        if delta < 0 or delta > 5.0:
+            self._walker_clock = source_t
+            return 0.0
+        self._walker_clock = source_t
+        return delta
+
+    def score(self, dt: float, now: Optional[float] = None) -> None:
+        """Advance the walker, pick the camera watching them, score the risk."""
+        now = time.time() if now is None else now
+        with self.state.lock:
+            self.state.walker.step(self._walker_dt(dt))
+            cam = self.cfg.camera_for(self.state.walker.station_m)
+            if cam.id != self.state.active_camera_id:
+                self.state.handoffs.append(
+                    {
+                        "t": round(now, 1),
+                        "from": self.state.active_camera_id,
+                        "to": cam.id,
+                        "station_m": round(self.state.walker.station_m, 1),
+                    }
+                )
+                del self.state.handoffs[:-HANDOFF_HISTORY]
+                self.state.active_camera_id = cam.id
+            for w in self.workers.values():
+                w.walker_station_m = self.state.walker.station_m
+            worker = self.workers[self.state.active_camera_id]
+            vehicles = list(worker.state.vehicles.values())
+            previous = self.state.risk.level
+            if worker.measured:
+                risk = assess(self.state.walker.station_m, vehicles, self.cfg.risk, night=False)
+            else:
+                risk = assess_presence(self.state.walker.station_m, vehicles, self.cfg.risk)
+            self.state.risk = risk
+            if risk.actionable:
+                self.state.alert_risk = risk
+                self.state.alert_at = now
+            if is_escalation(previous, risk.level):
+                self.state.alert_history.append(
+                    {
+                        "t": round(now, 1),
+                        "level": risk.level,
+                        "camera": cam.id,
+                        "mode": worker.state.mode,
+                        "ttc_s": risk.ttc_s,
+                        "gap_m": None if risk.gap_m is None else round(risk.gap_m, 1),
+                        "vehicle": risk.vehicle_id,
+                        "speed_kmh": None if (risk.speed_kmh is None or not worker.measured) else round(risk.speed_kmh),
+                        "reason": risk.reason,
+                        "signals": [s.name for s in risk.signals],
+                    }
+                )
+                del self.state.alert_history[:-ALERT_HISTORY]
+            self.state.frame_risk = risk
+            self.state.updated_at = now
+
+    # -- what the pages and the tests read ------------------------------
+    def snapshot(self) -> dict:
+        return self.state.snapshot()
