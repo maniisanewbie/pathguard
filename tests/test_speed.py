@@ -28,6 +28,17 @@ class SpeedTest(unittest.TestCase):
             est.add(i * 0.1, 42.0)
         self.assertAlmostEqual(est.speed(), 0.0, places=3)
 
+    def test_no_speed_until_a_track_has_real_time_behind_it(self):
+        # 6 fps with a jittery box: half a second of samples is not a speed.
+        est = SpeedEstimator()
+        jitter = [0.0, 2.1, -1.4, 1.6]
+        for i, j in enumerate(jitter):
+            est.add(i / 6.0, 60.0 - 8.0 * i / 6.0 + j)
+        self.assertIsNone(est.speed())
+        for i in range(4, 12):
+            est.add(i / 6.0, 60.0 - 8.0 * i / 6.0)
+        self.assertAlmostEqual(est.speed(), -8.0, delta=1.5)
+
     def test_old_samples_leave_the_window(self):
         est = SpeedEstimator(window_s=1.0)
         for i in range(20):

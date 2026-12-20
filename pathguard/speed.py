@@ -14,9 +14,15 @@ class SpeedEstimator:
     jitter by a few pixels and a per-frame difference turns that jitter into
     tens of km/h. The minimum time spread stops a burst of samples at one
     instant from producing a confident wrong answer.
+
+    The spread is most of a second on purpose. On the demo footage the first
+    half-second of a track is worth nothing: a vehicle doing a steady 50 km/h
+    read 17 km/h from its first few boxes, and that number went straight onto
+    the phone. A speed is a claim, so it waits until there is enough of a track
+    behind it to make one.
     """
 
-    def __init__(self, window_s: float = 1.2, min_samples: int = 4, min_spread_s: float = 0.25) -> None:
+    def __init__(self, window_s: float = 1.6, min_samples: int = 5, min_spread_s: float = 0.7) -> None:
         self.window_s = window_s
         self.min_samples = min_samples
         self.min_spread_s = min_spread_s
