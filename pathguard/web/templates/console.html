@@ -55,7 +55,7 @@ td{padding:5px 0;border-top:1px solid var(--line)}
       <div id="msg" class="small" style="margin-top:8px">—</div>
     </div></div>
     <div class="panel" style="margin-top:14px"><h2>VEHICLES IN VIEW</h2><div class="body">
-      <table><thead><tr><th>ID</th><th>SPEED</th><th>GAP</th></tr></thead><tbody id="rows"></tbody></table>
+      <table><thead><tr><th>ID</th><th>SPEED</th><th>GAP</th><th>OFFSET</th></tr></thead><tbody id="rows"></tbody></table>
       <div id="vnote" class="small" style="padding-top:8px"></div>
     </div></div>
     <div class="panel" style="margin-top:14px"><h2>HANDOVERS</h2><div class="body">
@@ -99,8 +99,9 @@ async function tick(){
     const moving = s.vehicles.filter(v=>v.moving);
     document.getElementById("rows").innerHTML = moving.map(v=>
       `<tr><td>#${v.id}</td><td>${v.speed_kmh===null?"—":v.speed_kmh+" km/h"}</td>`+
-      `<td>${v.gap_m>0?v.gap_m.toFixed(0)+" m behind":"passed"}</td></tr>`).join("")
-      || `<tr><td colspan=3 class="small">no vehicle in view</td></tr>`;
+      `<td>${v.gap_m>0?v.gap_m.toFixed(0)+" m behind":"passed"}</td>`+
+      `<td>${v.offset_m===undefined?"—":v.offset_m.toFixed(0)+" m"}</td></tr>`).join("")
+      || `<tr><td colspan=4 class="small">no vehicle in view</td></tr>`;
     let note = `${s.vehicle_count} in view · ${moving.length} moving · ${s.fps} fps`;
     if(s.risk.mode==="presence" && s.camera.refresh_s) note += ` · refresh ${s.camera.refresh_s}s`;
     if(s.risk.vehicle_id!==null && !s.vehicles.some(v=>v.id===s.risk.vehicle_id)) note += ` · alert vehicle #${s.risk.vehicle_id} no longer in view`;
