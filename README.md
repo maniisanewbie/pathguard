@@ -103,7 +103,9 @@ python -m roadsafe.cli run --config configs/demo.json --out out/demo.mp4 \
 ```
 
 That processes 60 seconds of footage at 10 frames per second and writes `out/demo.mp4` plus
-`out/demo_events.json` with every threat, handoff and alert. Expect roughly 4-6 minutes on one
+`out/demo_events.json` with every threat, handoff and alert. `--start` is seconds into the
+footage: the alerts in the video come from roughly 300-340 s, so a different `--start` shows
+different traffic and may legitimately show no threat at all. Expect roughly 4-6 minutes on one
 CPU core, well under a minute on a modern laptop. Raise `--fps` for smoother output, lower it
 for speed; detection dominates either way.
 
@@ -208,7 +210,8 @@ What the demo shows, on real footage:
 
 ## 8. Who built what
 
-* Idea: the team.
-* System design, pipeline, calibration, rules, handoff, console and this document: built with
-  Instinct (AI assistant) at the team's direction.
+* Team: Manikandan L, Irshaad, Aditi Ram, Safroon Nisha.
+* Idea, problem definition and field context: the team.
+* System design, pipeline, calibration, rules, handoff, console and this document: built by the
+  team with AI-assisted development.
 * Footage: City of Bellevue (see credit above).

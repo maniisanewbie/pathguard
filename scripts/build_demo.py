@@ -153,6 +153,8 @@ def main() -> None:
             "footage used, so the count reads zero; night, rain and occlusion untested.",
             "",
             "Next: lane-level path test, learned re-identification, two real cameras.",
+            "",
+            "Team: Manikandan L, Irshaad, Aditi Ram, Safroon Nisha.",
         ],
         colour=GREEN,
     )
