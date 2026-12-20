@@ -18,10 +18,27 @@ Anything it cannot answer gets the list of what it can, rather than a guess.
 """
 from __future__ import annotations
 
-from typing import Dict, List, Optional
+import json
+import os
+import time
+import urllib.request
+from typing import Callable, Dict, List, Optional
+
+from .config import ChatConfig
 
 WALKER = "walker"
 OPERATOR = "operator"
+
+OPENAI_CHAT = "https://api.openai.com/v1/chat/completions"
+MAX_QUESTION_CHARS = 300
+SYSTEM_PROMPT = (
+    "You answer one question about a pedestrian road-safety system, using only the "
+    "facts provided. Two sentences at most, plain text, no lists and no markdown. "
+    "Never invent a number, a vehicle or an alert that is not in the facts. If the "
+    "question names a vehicle that is not in the facts, say it is not in view and "
+    "name the ones that are. If the facts cannot answer the question, say what you "
+    "can see and stop."
+)
 
 HELP_WALKER = (
     "I can tell you where you are, how far the crossing is, which camera is "
@@ -172,6 +189,31 @@ def _vehicles_table(snapshot: Dict[str, object]) -> str:
     return "; ".join(_vehicle_line(v, measured) for v in vehicles[:5]) + "."
 
 
+def _asked_vehicle(text: str) -> Optional[int]:
+    """The vehicle id a question is about, if it names one: '#23', 'vehicle 23'."""
+    import re
+
+    lowered = (text or "").lower()
+    match = re.search(r"#\s*(\d{1,4})\b", lowered) or re.search(
+        r"\b(?:vehicle|veh|car|bike|scooter|truck|bus)\s*#?\s*(\d{1,4})\b", lowered
+    )
+    return int(match.group(1)) if match else None
+
+
+def _one_vehicle(snapshot: Dict[str, object], ident: int) -> str:
+    measured = str(_camera(snapshot).get("mode", "")) != "presence"
+    rows = [v for v in _vehicles(snapshot) if int(v.get("id", -1)) == ident]
+    if not rows:
+        others = ", ".join(f"#{v.get('id')}" for v in _vehicles(snapshot)[:5]) or "none"
+        return f"Vehicle {ident} is not in view right now. In view: {others}."
+    row = rows[0]
+    if not measured or row.get("speed_kmh") is None:
+        return f"Vehicle {ident} is in view, {_metres(row.get('gap_m'))} away. Presence only, so no speed."
+    offset = row.get("offset_m")
+    side = "" if offset is None else f", {_metres(offset)} off the road axis"
+    return f"Vehicle {ident} is in view at {abs(float(row['speed_kmh'])):.0f} km/h, {_metres(row.get('gap_m'))} away{side}."
+
+
 ROUTES = (
     (WALKER, ("where", "position", "along"), _where),
     (WALKER, ("crossing", "far"), _crossing),
@@ -198,6 +240,9 @@ def answer(text: str, snapshot: Dict[str, object], audience: str = WALKER) -> st
     """Answer one question from the snapshot the pages are showing."""
     words = {w.strip(".,?!").lower() for w in (text or "").split()}
     audience = OPERATOR if audience == OPERATOR else WALKER
+    ident = _asked_vehicle(text)
+    if ident is not None and audience == WALKER:
+        return _one_vehicle(snapshot, ident)
     for who, keywords, handler in ROUTES:
         if who != audience:
             continue
@@ -205,3 +250,146 @@ def answer(text: str, snapshot: Dict[str, object], audience: str = WALKER) -> st
             reply = handler(snapshot)
             return reply if isinstance(reply, str) else reply[0]
     return HELP_OPERATOR if audience == OPERATOR else HELP_WALKER
+
+
+# -- the optional language-model layer ---------------------------------
+def facts(snapshot: Dict[str, object], audience: str = WALKER) -> Dict[str, object]:
+    """The live state as structured facts, never a transcript.
+
+    Every vehicle in view carries its own row, so a question about "the one at
+    32" or "number 23" can be answered from what is actually there. Small on
+    purpose: a question cannot turn into a long conversation.
+    """
+    cam = _camera(snapshot)
+    risk = _risk(snapshot)
+    vehicles = _vehicles(snapshot)
+    alerts = _alerts(snapshot)
+    walker = _walker(snapshot)
+    out: Dict[str, object] = {
+        "audience": OPERATOR if audience == OPERATOR else WALKER,
+        "risk": {
+            "level": _level(snapshot),
+            "sentence": str(risk.get("message") or ""),
+            "signals": [str(sig) for sig in (risk.get("signals") or [])],
+            "reason": str(risk.get("reason") or ""),
+            "seconds_to_conflict": risk.get("ttc_s"),
+        },
+        "camera_watching": {"id": cam.get("id"), "name": cam.get("name"), "mode": cam.get("mode")},
+        "vehicles_in_view": len(vehicles),
+        "moving": len([v for v in vehicles if v.get("moving")]),
+        "vehicles": [
+            {
+                "id": v.get("id"),
+                "speed_kmh": None if v.get("speed_kmh") is None else round(float(v["speed_kmh"])),
+                "gap_m": None if v.get("gap_m") is None else round(float(v["gap_m"]), 1),
+                "offset_m": None if v.get("offset_m") is None else round(float(v["offset_m"]), 1),
+                "moving": bool(v.get("moving")),
+            }
+            for v in vehicles[:8]
+        ],
+        "last_alerts": [
+            {
+                "time": a.get("t"),
+                "level": a.get("level"),
+                "vehicle": a.get("vehicle"),
+                "camera": a.get("camera"),
+                "reason": a.get("reason"),
+                "what": a.get("message") or a.get("reason"),
+            }
+            for a in alerts[-4:]
+        ],
+        "walker": {
+            "station_m": walker.get("station_m"),
+            "state": walker.get("state"),
+            "distance_to_crossing_m": walker.get("distance_to_crossing_m"),
+        },
+    }
+    if out["audience"] == OPERATOR:
+        out["cameras"] = [
+            {"id": c.get("id"), "mode": c.get("mode"), "active": bool(c.get("active")), "vehicles": c.get("vehicles")}
+            for c in list(snapshot.get("cameras") or [])[:4]
+        ]
+        out["fps"] = snapshot.get("fps")
+    return out
+
+
+def post_completion(url: str, token: str, payload: Dict[str, object], timeout_s: float) -> Dict[str, object]:
+    """POST to the chat completions endpoint. Raises on any failure."""
+    request = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode(),
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=timeout_s) as response:
+        return json.loads(response.read().decode() or "{}")
+
+
+class LlmChat:
+    """Templated answers, optionally re-worded by a small model.
+
+    Every path that is not a successful, cheap, rate-allowed model call returns
+    the templated answer instead, so the chat cannot fail because a model did.
+    """
+
+    def __init__(
+        self,
+        cfg: Optional[ChatConfig] = None,
+        token: Optional[str] = None,
+        post: Optional[Callable[..., Dict[str, object]]] = None,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
+        self.cfg = cfg or ChatConfig()
+        self._token = token if token is not None else os.environ.get(self.cfg.token_env, "")
+        self._post = post or post_completion
+        self._clock = clock
+        self._last: Dict[str, float] = {}
+        self.model_calls = 0
+        self.last_error = ""
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.cfg.enabled)
+
+    @property
+    def available(self) -> bool:
+        return bool(self.cfg.enabled and self._token)
+
+    def answer(self, question: str, snapshot: Dict[str, object], audience: str = WALKER,
+               sender: str = "") -> str:
+        """A sentence for this question, from these facts. Never raises."""
+        fallback = answer(question, snapshot, audience)
+        if not self.available:
+            return fallback
+        now = self._clock()
+        if now - self._last.get(sender, 0.0) < self.cfg.min_interval_s:
+            return fallback
+        self._last[sender] = now
+        try:
+            reply = self._compose(question, snapshot, audience)
+        except Exception as exc:                      # noqa: BLE001 - a model must never break the chat
+            self.last_error = f"{type(exc).__name__}: {exc}"
+            return fallback
+        if not reply:
+            return fallback
+        self.model_calls += 1
+        self.last_error = ""
+        return reply
+
+    def _compose(self, question: str, snapshot: Dict[str, object], audience: str) -> str:
+        asked = (question or "").strip()[:MAX_QUESTION_CHARS]
+        payload = {
+            "model": self.cfg.model,
+            "max_tokens": self.cfg.max_tokens,
+            "temperature": 0,
+            "messages": [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": json.dumps(facts(snapshot, audience)) + "\nQuestion: " + asked},
+            ],
+        }
+        data = self._post(OPENAI_CHAT, self._token, payload, self.cfg.timeout_s)
+        choices = data.get("choices") or []
+        if not choices:
+            return ""
+        message = choices[0].get("message") or {}
+        return str(message.get("content") or "").strip()

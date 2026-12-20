@@ -21,8 +21,11 @@ produce honest numbers is not published.
 ## Resource profile
 
 One CPU core is enough for one camera at about 3 fps, two cameras at about 2 fps
-each. No GPU, no external service, no account, no key. Memory is dominated by
-the detector session: roughly 300 MB resident per camera worker.
+each. No GPU, no account and no key are needed for detection, tracking, speed or
+the six signals, and the image runs with none of them. The optional chat layer
+(`chat.enabled` in the config) is the only part that can use a key, and it falls
+back to templated answers when there is none. Memory is dominated by the
+detector session: roughly 300 MB resident per camera worker.
 
 ## Adding a camera or a junction
 

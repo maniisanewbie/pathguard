@@ -183,5 +183,13 @@
     "api_version": "v21.0",
     "min_interval_s": 20.0,
     "timeout_s": 5.0
+  },
+  "chat": {
+    "enabled": false,
+    "model": "gpt-4o-mini",
+    "token_env": "OPENAI_API_KEY",
+    "timeout_s": 4.0,
+    "max_tokens": 120,
+    "min_interval_s": 10.0
   }
 }

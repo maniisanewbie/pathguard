@@ -204,6 +204,32 @@ class WhatsAppConfig:
 
 
 @dataclass(frozen=True)
+class ChatConfig:
+    """The optional language-model layer on top of the templated answers.
+
+    Off unless a config turns it on, and inert without a key: the templated
+    answers in `pathguard/chat.py` work with no key, no network and no account,
+    and they are what answers whenever this is off or the model fails. The key
+    is read from the environment at run time and is never in a config that ships.
+    """
+
+    enabled: bool = False
+    model: str = "gpt-4o-mini"
+    token_env: str = "OPENAI_API_KEY"
+    timeout_s: float = 4.0
+    max_tokens: int = 120
+    min_interval_s: float = 10.0
+
+    def __post_init__(self) -> None:
+        if self.timeout_s <= 0:
+            raise ConfigError("chat.timeout_s must be positive")
+        if self.max_tokens <= 0:
+            raise ConfigError("chat.max_tokens must be positive")
+        if self.min_interval_s < 0:
+            raise ConfigError("chat.min_interval_s cannot be negative")
+
+
+@dataclass(frozen=True)
 class CameraConfig:
     id: str
     name: str
@@ -242,6 +268,7 @@ class AppConfig:
     risk: RiskConfig
     ui: UiConfig = UiConfig()
     whatsapp: WhatsAppConfig = WhatsAppConfig()
+    chat: ChatConfig = ChatConfig()
     feeds: Tuple[Dict[str, Any], ...] = ()
     path: str = ""
 
@@ -385,6 +412,16 @@ def load_config(path: str) -> AppConfig:
         timeout_s=float(wa_raw.get("timeout_s", 5.0)),
     )
 
+    chat_raw = raw.get("chat", {}) or {}
+    chat = ChatConfig(
+        enabled=bool(chat_raw.get("enabled", False)),
+        model=str(chat_raw.get("model", "gpt-4o-mini")),
+        token_env=str(chat_raw.get("token_env", "OPENAI_API_KEY")),
+        timeout_s=float(chat_raw.get("timeout_s", 4.0)),
+        max_tokens=int(chat_raw.get("max_tokens", 120)),
+        min_interval_s=float(chat_raw.get("min_interval_s", 10.0)),
+    )
+
     return AppConfig(
         cameras=cameras,
         detector=detector,
@@ -392,6 +429,7 @@ def load_config(path: str) -> AppConfig:
         risk=risk,
         ui=ui,
         whatsapp=whatsapp,
+        chat=chat,
         feeds=tuple(raw.get("feeds", ())),
         path=os.path.abspath(path),
     )

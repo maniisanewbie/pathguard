@@ -134,8 +134,11 @@ console prints it.
 
 ## 4. Setup and run
 
-Requires Python 3.10 or newer. CPU only, no GPU, no API keys, no downloads: the
-demo clip and the model are in the repository.
+Requires Python 3.10 or newer. Detection, tracking, speed and the six signals
+run on the CPU with no GPU, no account and no key, and the demo clip and the
+model are in the repository. The one optional piece that can use a key is the
+chat layer described in section 7: it is off by default, and without a key the
+chat answers from templates instead.
 
 This path was verified by cloning the repository into an empty directory, with no
 network beyond the clone, and following only these steps.
@@ -277,6 +280,18 @@ already written by then and never wait on Meta. `python -m pathguard run`
 prints one line at startup saying whether the channel is off, on, or on with no
 token.
 
+Both directions can be answered in the walker's own words by a small language
+model, if a key is configured: `chat.enabled` plus `OPENAI_API_KEY` (or whatever
+`chat.token_env` names). It is optional and off by default, the model is
+`gpt-4o-mini` unless the config names another, the timeout is 4 s, the reply is
+capped at 120 tokens, and the model is given the live state as structured facts
+- the walker's position, the risk level and sentence, which signals fired, every
+vehicle in view with its id, speed, gap and offset, and the last alerts - never
+a transcript of the conversation. A question about a vehicle that is not in view
+gets "not in view", not an invention. Per-sender rate limited, and on any error,
+timeout, empty reply or missing key it falls back to the templated answers, so
+the chat cannot fail because the model did.
+
 The other direction is the same channel: the walker can ask in the chat what
 the page shows, and an operator can ask what the junction is doing. Both answers
 come from the same snapshot the console and the phone page render, so a chat
@@ -309,7 +324,10 @@ false in the shipped config.
   the next, all captured from this build, 74 seconds. It opens on a Kolkata street corner,
   real footage, CC BY-SA 4.0, Indrajit Das, shown **as context only**: no
   measurement in the film comes from it. Every number in it is measured on the
-  recorded junction the road axis was calibrated on.
+  recorded junction the road axis was calibrated on. The film's closing card
+  quotes the test count of the commit it was recorded from, 128; the suite has
+  grown since, and `python -m unittest discover -s tests -t .` is the number
+  that counts.
 
 ## 9. Who built what
 
@@ -338,7 +356,7 @@ pathguard/
   web/             the phone page, the console, the JSON and MJPEG endpoints
 configs/urban_junction.json  camera, road calibration, walker, thresholds, feeds
 scripts/           model and footage download
-tests/             128 tests: geometry, speed, tracking, risk, config, sources,
+tests/             146 tests: geometry, speed, tracking, risk, config, sources,
                    engine, notify, chat
 docs/              sources.md, results.md, calibration.md, operator-guide.md,
                    deployment.md, shot-list.md, screenshots
