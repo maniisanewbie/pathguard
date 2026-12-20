@@ -22,8 +22,8 @@ Every feed below was fetched through the code, not just looked at, with
 | City of Bellevue Traffic Video Dataset, `150th Ave NE at Eastgate`, 11 Sep 2017 12:08 | recorded video file (used for the demo) | yes | published by the City of Bellevue for research use |
 | TfL JamCam `00001.07450` Piccadilly Circus | refreshing still, 352x288 | yes | TfL open data; TfL asks for "Powered by TfL Open Data" |
 | Fintraffic (Digitraffic) weather camera `C0150301`, Finland | refreshing still, 1280x720 | yes | Digitraffic open data, CC BY 4.0 |
-| Statens vegvesen road cameras on E6, Midtskog and Vingnes, Norway | recorded video, 800x450 | yes | NLOD 1.0, credit Statens vegvesen |
-| Caltrans CCTV, I-80 Castle Peak and US-50 Bedford Ave / Canal St, California | recorded video, 1280x720 | yes | public-record CCTV published as CC BY on California Open Data |
+| Statens vegvesen road cameras on E6, Midtskog and Vingnes, Norway | recorded video, 800x450 | yes | NLOD 1.0, credit Statens vegvesen. Explicit, and it covers the footage |
+| Caltrans CCTV, I-80 Castle Peak and US-50 Bedford Ave / Canal St, California | recorded video, 1280x720 | yes | **licence unconfirmed**: the CC BY on the California Open Data dataset covers the camera list and status metadata, not the video frames. Not to be described as CC BY until a page says so |
 
 ## What is live video and what is a still
 
@@ -41,10 +41,16 @@ with:
 
 ## The lead plate
 
-The US-50 pair at Placerville, Bedford Ave and Canal St, about 0.9 km apart, is
-the lead: two real road-authority cameras on the same road with published
-coordinates, at a town-edge junction, which is the semi-rural case. They are
-night footage today, so the daylight recaptures decide how soon they lead.
+The **Statens vegvesen E6 pair** at Midtskog and Vingnes leads. They are real
+fixed traffic cameras with published coordinates 11 km apart on one road, the
+licence is explicit and covers the footage, and two cameras on one road make the
+cross-camera handoff real rather than staged. Daylight recaptures are what the
+current run waits on.
+
+The US-50 pair at Placerville stays in the list, marked licence-unconfirmed: two
+real cameras on one road with published coordinates and a town-edge junction
+would fit the semi-rural case well, but the footage cannot be described as CC BY
+until that is confirmed from a page that says so.
 
 ## Why the demo runs on recorded footage
 

@@ -157,7 +157,7 @@ python -m unittest discover -s tests -t .
 
 | Part | What | Cost |
 | --- | --- | --- |
-| Camera footage | City of Bellevue Traffic Video Dataset, `150th Ave NE at Eastgate`, 11 Sep 2017 12:08; Caltrans CCTV; Statens vegvesen road cameras (NLOD) | free |
+| Camera footage | Statens vegvesen road cameras, E6 Midtskog and Vingnes (NLOD 1.0); City of Bellevue Traffic Video Dataset, `150th Ave NE at Eastgate`, 11 Sep 2017 12:08 | free |
 | Detection model | YOLOX-S, ONNX, 35 MB, Apache-2.0 | free |
 | Runtime | Python 3.10, numpy, OpenCV, onnxruntime | free |
 | Hardware | one laptop, CPU only | already owned |
