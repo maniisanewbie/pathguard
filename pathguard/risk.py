@@ -211,14 +211,23 @@ def refresh(risk: Risk, walker_station_m: float, vehicles: Iterable[Vehicle], ni
         ttc = None
         if gap > 0 and v.speed_mps > 0:
             ttc = round(gap / v.speed_mps, TTC_PLACES)
+        # The reason stays; the numbers in it are this instant's numbers.
+        signals = list(risk.signals)
+        if signals:
+            detail = f"{ttc} s" if signals[0].name == "conflict path" and ttc is not None else signals[0].detail
+            signals[0] = Signal(signals[0].name, signals[0].level, detail, v.track_id)
+        message = (
+            f"Vehicle {v.track_id} at {v.speed_kmh:.0f} km/h, {abs(gap):.0f} m away"
+            f" - {risk.reason}" + (f" ({signals[0].detail})" if signals else "")
+        )
         return Risk(
             level=risk.level,
             ttc_s=ttc,
             gap_m=round(gap, GAP_PLACES),
             vehicle_id=v.track_id,
             speed_kmh=round(v.speed_kmh),
-            message=risk.message,
-            signals=risk.signals,
+            message=message,
+            signals=tuple(signals),
         )
     return risk
 

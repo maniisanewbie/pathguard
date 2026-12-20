@@ -137,6 +137,8 @@ class RefreshTest(unittest.TestCase):
         self.assertAlmostEqual(out.speed_kmh, 31.0, places=1)
         self.assertEqual(out.ttc_s, round(17.0 / (31.0 / 3.6), 1))
         self.assertEqual(out.level, "danger")
+        self.assertIn("17 m away", out.message)
+        self.assertNotIn("26 m", out.message)
 
     def test_a_vehicle_that_has_gone_keeps_the_numbers_it_was_raised_with(self):
         risk = Risk(level="danger", ttc_s=2.0, gap_m=20.0, vehicle_id=17, speed_kmh=35.0, message="raised")
