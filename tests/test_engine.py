@@ -125,6 +125,15 @@ class EngineTest(unittest.TestCase):
         self.assertNotEqual(snap["walker"]["lat"], 0.0)
         self.assertLess(snap["walker"]["distance_to_crossing_m"], 10.0)
 
+    def test_the_pages_quote_the_frame_they_show(self):
+        self.run_loop(seconds=6.0)
+        snap = self.engine.state.snapshot()
+        frame_risk = self.engine.state.frame_risk
+        self.assertIsNotNone(frame_risk)
+        self.assertEqual(snap["risk"]["ttc_s"], frame_risk.ttc_s)
+        self.assertEqual(snap["risk"]["gap_m"], frame_risk.gap_m)
+        self.assertEqual(snap["risk"]["level"], frame_risk.level)
+
     def test_the_walker_loops_the_route(self):
         walker = self.engine.state.walker
         walker.station_m = 119.5

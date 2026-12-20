@@ -11,6 +11,9 @@ from typing import Iterable, List, Optional, Tuple
 
 from .config import RiskConfig
 
+TTC_PLACES = 1
+GAP_PLACES = 1
+
 LEVELS: Tuple[str, ...] = ("clear", "watch", "warn", "danger")
 RANK = {level: i for i, level in enumerate(LEVELS)}
 
@@ -86,6 +89,7 @@ def assess(walker_station_m: float, vehicles: Iterable[Vehicle], cfg: RiskConfig
     if not found:
         return Risk()
     ttc, gap, v = found[0]
+    ttc, gap = round(ttc, TTC_PLACES), round(gap, GAP_PLACES)
     level = classify(ttc, cfg)
     if level == "clear":
         return Risk(
@@ -122,11 +126,10 @@ def refresh(risk: Risk, walker_station_m: float, vehicles: Iterable[Vehicle]) ->
         gap = walker_station_m - v.station_m
         if gap <= 0 or v.speed_mps <= 0:
             return risk
-        ttc = gap / v.speed_mps
         return Risk(
             level=risk.level,
-            ttc_s=ttc,
-            gap_m=gap,
+            ttc_s=round(gap / v.speed_mps, TTC_PLACES),
+            gap_m=round(gap, GAP_PLACES),
             vehicle_id=v.track_id,
             speed_kmh=v.speed_kmh,
             message=f"Vehicle {v.track_id} at {v.speed_kmh:.0f} km/h, {gap:.0f} m behind",

@@ -82,8 +82,13 @@ class RefreshTest(unittest.TestCase):
         out = refresh(risk, 100.0, [vehicle(17, station=83.0, speed_mps=31.0 / 3.6)])
         self.assertAlmostEqual(out.gap_m, 17.0, places=1)
         self.assertAlmostEqual(out.speed_kmh, 31.0, places=1)
-        self.assertAlmostEqual(out.ttc_s, 17.0 / (31.0 / 3.6), places=2)
+        self.assertEqual(out.ttc_s, round(17.0 / (31.0 / 3.6), 1))
         self.assertEqual(out.level, "danger")
+
+    def test_every_surface_gets_the_same_rounded_number(self):
+        risk = assess(100.0, [vehicle(station=83.0, speed_mps=8.61)], RiskConfig())
+        self.assertEqual(risk.ttc_s, round(risk.ttc_s, 1))
+        self.assertEqual(risk.gap_m, round(risk.gap_m, 1))
 
     def test_a_vehicle_that_has_gone_keeps_the_numbers_it_was_raised_with(self):
         risk = Risk(level="danger", ttc_s=2.0, gap_m=20.0, vehicle_id=17, speed_kmh=35.0, message="raised")

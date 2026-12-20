@@ -70,6 +70,7 @@ class LiveState:
         self.risk = Risk()
         self.alert_risk: Optional[Risk] = None
         self.alert_at = 0.0
+        self.frame_risk: Optional[Risk] = None
         self.frame_jpeg: Optional[bytes] = None
         self.alert_history: List[dict] = []
         self.updated_at = time.time()
@@ -117,14 +118,14 @@ class LiveState:
                 for v in self.vehicles.values()
             ]
             vehicles.sort(key=lambda v: (v["gap_m"] < 0, abs(v["gap_m"])))
-            shown = refresh(self.display_risk(now), self.walker.station_m, self.vehicles.values())
+            shown = self.frame_risk or self.display_risk(now)
             risk = {
                 "level": shown.level,
                 "held": shown.level != self.risk.level,
-                "ttc_s": None if shown.ttc_s is None else round(shown.ttc_s, 1),
-                "gap_m": None if shown.gap_m is None else round(shown.gap_m, 1),
+                "ttc_s": shown.ttc_s,
+                "gap_m": shown.gap_m,
                 "vehicle_id": shown.vehicle_id,
-                "speed_kmh": None if shown.speed_kmh is None else round(shown.speed_kmh, 0),
+                "speed_kmh": None if shown.speed_kmh is None else round(shown.speed_kmh),
                 "message": shown.message,
                 "live_level": self.risk.level,
                 "age_s": round(now - self.updated_at, 1),
@@ -264,6 +265,8 @@ class Engine:
             walker_station = self.state.walker.station_m
             vehicles = list(self.state.vehicles.values())
             risk = refresh(self.state.display_risk(now), walker_station, vehicles)
+            # The pages describe the frame on screen, so they quote its risk.
+            self.state.frame_risk = risk
 
         drawn = annotate(
             frame, cam, self.road, walker_station,
