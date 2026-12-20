@@ -64,16 +64,16 @@ td{padding:5px 0;border-top:1px solid var(--line)}
   </div>
 </div>
 <script>
-let selected = null;
+let selected = null;      // a camera the operator picked; null follows the walker
+let showing = null;       // the camera the panel is actually showing
 function tabs(cams){
   const el = document.getElementById("tabs");
   el.innerHTML = cams.map(c=>
     `<div class="tab ${c.active?'on':''}" data-id="${c.id}">${c.id} · ${c.name}`+
     `<span class="m">${c.mode==="presence"?"PRESENCE":c.fps+" fps"}</span></div>`).join("");
   el.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{
-    selected = t.dataset.id;
-    document.getElementById("feed").src = "/stream?cam="+selected;
-    document.getElementById("camtitle").textContent = selected;
+    // Clicking the camera already on screen hands the panel back to the walker.
+    selected = (t.dataset.id === (showing||"")) ? null : t.dataset.id;
   });
 }
 async function tick(){
@@ -116,6 +116,13 @@ async function tick(){
       || "none yet";
     document.getElementById("camtitle").textContent =
       s.camera.id+" · "+s.camera.name+" · "+s.camera.source_kind;
+    // The panel follows the walker across a handover unless the operator has
+    // pinned a camera; a feed from the previous camera would be the wrong road.
+    const want = selected || s.camera.id;
+    if (want !== showing){
+      showing = want;
+      document.getElementById("feed").src = "/stream?cam="+want;
+    }
   }catch(e){}
 }
 tick(); setInterval(tick,500);
