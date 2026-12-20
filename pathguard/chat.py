@@ -128,9 +128,10 @@ def _watching(snapshot: Dict[str, object]) -> str:
     if not cam:
         return "No camera is watching this stretch."
     mode = str(cam.get("mode", ""))
+    head = f"{cam.get('id')} {cam.get('name')} covers the stretch of road you are on"
     if mode == "measured":
-        return f"{cam.get('id')} {cam.get('name')} is watching you - measured, so speeds and a countdown are real."
-    return f"{cam.get('id')} {cam.get('name')} is watching you - presence only, so distance and no countdown."
+        return head + " - measured, so speeds and a countdown are real. It sees the road there, not you."
+    return head + " - presence only, so distance and no countdown. It sees the road there, not you."
 
 
 def _coming(snapshot: Dict[str, object]) -> str:
@@ -143,6 +144,55 @@ def _coming(snapshot: Dict[str, object]) -> str:
         return f"{len(vehicles)} vehicles in view, none of them moving."
     lines = "; ".join(_vehicle_line(v, measured) for v in moving[:3])
     return f"{len(moving)} moving of {len(vehicles)} in view: {lines}."
+
+
+def _can_you_see_me(snapshot: Dict[str, object]) -> str:
+    cam = _camera(snapshot)
+    return (f"No. {cam.get('id')} covers the road at your position, not you: it is a fixed public "
+            f"camera aimed at the carriageway, and nothing here identifies a person or follows one "
+            f"from camera to camera.")
+
+
+def _catalog(snapshot: Dict[str, object]) -> Dict[str, object]:
+    return snapshot.get("catalog") or {}
+
+
+def _nearby_cameras(snapshot: Dict[str, object]) -> str:
+    catalog = _catalog(snapshot)
+    rows = catalog.get("cameras") or []
+    if not rows:
+        return "No camera catalog is loaded in this build."
+    parts = [
+        f"{r.get('id')} {r.get('name')}, {r.get('distance_m')} m, {r.get('status')}"
+        for r in rows[:3]
+    ]
+    return (f"{catalog.get('count', len(rows))} cameras in the catalog; nearest: "
+            + "; ".join(parts) + ".")
+
+
+def _nearest_camera(snapshot: Dict[str, object]) -> str:
+    rows = (_catalog(snapshot).get("cameras") or [])
+    if not rows:
+        return "No camera catalog is loaded in this build."
+    row = rows[0]
+    return (f"The nearest camera is {row.get('id')} {row.get('name')}, "
+            f"{row.get('distance_m')} m away, {row.get('status')}.")
+
+
+def _named_camera(snapshot: Dict[str, object], text: str) -> Optional[str]:
+    """An answer about a camera the question names, or None if it names none."""
+    lowered = (text or "").lower()
+    rows = (_catalog(snapshot).get("cameras") or [])
+    for row in rows:
+        ident = str(row.get("id", "")).lower()
+        if ident and ident in lowered:
+            return (f"{row.get('id')} {row.get('name')} is {row.get('distance_m')} m away, "
+                    f"{row.get('status')}.")
+    import re
+    match = re.search(r"camera\s+([a-z0-9.\-]{3,})", lowered)
+    if match and match.group(1) not in ("is", "watching", "near", "me", "the"):
+        return f"I do not have a camera called {match.group(1)}."
+    return None
 
 
 def _last_alerts(snapshot: Dict[str, object], count: int = 3) -> str:
@@ -217,6 +267,9 @@ def _one_vehicle(snapshot: Dict[str, object], ident: int) -> str:
 ROUTES = (
     (WALKER, ("where", "position", "along"), _where),
     (WALKER, ("crossing", "far"), _crossing),
+    (WALKER, ("see", "seen", "recognise", "identify"), _can_you_see_me),
+    (WALKER, ("nearby", "near", "other", "catalog", "cameras"), _nearby_cameras),
+    (WALKER, ("nearest",), _nearest_camera),
     (WALKER, ("camera", "watching"), _watching),
     (WALKER, ("vehicle", "coming", "traffic", "near"), _coming),
     (WALKER, ("alert", "warning", "fired", "risk", "danger"), _last_alerts),
@@ -240,6 +293,9 @@ def answer(text: str, snapshot: Dict[str, object], audience: str = WALKER) -> st
     """Answer one question from the snapshot the pages are showing."""
     words = {w.strip(".,?!").lower() for w in (text or "").split()}
     audience = OPERATOR if audience == OPERATOR else WALKER
+    named = _named_camera(snapshot, text)
+    if named is not None and audience == WALKER:
+        return named
     ident = _asked_vehicle(text)
     if ident is not None and audience == WALKER:
         return _one_vehicle(snapshot, ident)
@@ -287,6 +343,14 @@ def facts(snapshot: Dict[str, object], audience: str = WALKER) -> Dict[str, obje
             }
             for v in vehicles[:8]
         ],
+        "catalog": {
+            "count": (snapshot.get("catalog") or {}).get("count", 0),
+            "cameras": [
+                {"id": c.get("id"), "name": c.get("name"), "distance_m": c.get("distance_m"),
+                 "kind": c.get("kind"), "status": c.get("status")}
+                for c in ((snapshot.get("catalog") or {}).get("cameras") or [])[:6]
+            ],
+        },
         "last_alerts": [
             {
                 "time": a.get("t"),

@@ -1,0 +1,174 @@
+"""The public camera catalog: what it holds, what it picks, and what it refuses to claim."""
+import json
+import os
+import tempfile
+import unittest
+
+import numpy as np
+
+from pathguard.catalog import Catalog, Entry, metres_between
+from pathguard.chat import WALKER, answer, facts
+from pathguard.config import load_config
+from pathguard.detection import Detection
+from pathguard.engine import Engine
+from pathguard.geometry import station_to_latlon
+from pathguard.sources import CameraSource
+
+LAT, LON, BEARING = 22.5726, 88.3639, 90.0
+
+
+class FakeSource(CameraSource):
+    kind = "file"
+
+    def __init__(self, spec=None):
+        self.spec = spec
+
+    @property
+    def label(self):
+        return "fake"
+
+    def frames(self):
+        return iter(())
+
+    def close(self):
+        pass
+
+
+class FakeDetector:
+    def __init__(self):
+        self.t = 0.0
+
+    def detect(self, image):
+        return [Detection(90.0, 150.0, 110.0, 190.0, 0.9, 2, "car")]
+
+
+def catalog_file(entries):
+    tmp = tempfile.mkdtemp()
+    path = os.path.join(tmp, "catalog.json")
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump({"source": "test source", "licence": "test licence",
+                   "cameras": entries}, fh)
+    return path
+
+
+def build(catalog_entries):
+    tmp = tempfile.mkdtemp()
+    os.makedirs(os.path.join(tmp, "configs"), exist_ok=True)
+    cat = catalog_file(catalog_entries)
+    cfg = {
+        "detector": {"model": "unused.onnx"},
+        "catalog": cat,
+        "cameras": [{
+            "id": "CAM-1", "name": "demo camera",
+            "source": {"kind": "file", "path": "unused.mp4"},
+            "crop": [0, 0, 200, 200], "covers_m": [0, 50],
+            "lat": LAT, "lon": LON,
+            "road": {"points": [[100, 0], [100, 200]], "stations": [0, 100], "bearing_deg": BEARING},
+        }],
+        "walker": {"start_m": 10.0, "speed_mps": 1.0, "crossing_m": 60.0,
+                   "route_start_m": 0.0, "route_end_m": 100.0},
+        "risk": {"danger_s": 3.0, "warn_s": 5.5, "watch_s": 9.0},
+        "location": {"max_age_s": 60.0, "max_offset_m": 50.0},
+    }
+    path = os.path.join(tmp, "configs", "test.json")
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(cfg, fh)
+    loaded = load_config(path)
+    engine = Engine(loaded, sources={"CAM-1": FakeSource()}, detector=FakeDetector())
+    engine.workers["CAM-1"].state.frames = 5
+    return engine
+
+
+LONDON = {"id": "tfl-00001.07450", "name": "Piccadilly Circus", "lat": 51.5096, "lon": -0.13484,
+          "url": "https://example.invalid/cam.jpg", "kind": "still", "poll_s": 30}
+FAR = {"id": "tfl-99999.00001", "name": "Somewhere else", "lat": 51.5200, "lon": -0.2000,
+       "url": "https://example.invalid/other.jpg", "kind": "still", "poll_s": 30}
+
+
+class CatalogFileTest(unittest.TestCase):
+    def test_the_repository_catalog_loads_with_its_licence(self):
+        catalog = Catalog.load("configs/camera_catalog.json")
+        self.assertGreaterEqual(len(catalog), 40)
+        self.assertIn("Transport for London", str(catalog.meta.get("source")))
+        self.assertIn("TfL", str(catalog.meta.get("licence")))
+
+    def test_the_demo_cameras_are_in_the_catalog_as_files(self):
+        catalog = Catalog.load("configs/camera_catalog.json")
+        kinds = {e.kind for e in catalog.entries}
+        self.assertIn("file", kinds)
+        self.assertIn("still", kinds)
+
+    def test_the_nearest_camera_is_the_nearest(self):
+        catalog = Catalog([Entry(**LONDON), Entry(**FAR)])
+        entry, distance = catalog.nearest(51.5096, -0.1349)
+        self.assertEqual(entry.id, "tfl-00001.07450")
+        self.assertLess(distance, 50)
+
+    def test_distance_is_in_metres(self):
+        self.assertAlmostEqual(metres_between(51.5, -0.13, 51.5, -0.13), 0.0, places=3)
+
+
+class AdoptionTest(unittest.TestCase):
+    def test_a_pin_far_from_the_config_cameras_adopts_the_catalog_camera(self):
+        engine = build([LONDON, FAR])
+        result = engine.set_shared_position(51.5096, -0.13484, now=1000.0)
+        self.assertTrue(result["placed"], result)
+        self.assertTrue(result.get("catalog"))
+        self.assertEqual(result["camera"], "tfl-00001.07450")
+        self.assertEqual(engine.state.active_camera_id, "tfl-00001.07450")
+        self.assertIn("covers the road there, not the person", result["reason"])
+
+    def test_a_catalog_camera_that_has_not_fetched_is_unreachable_not_watching(self):
+        engine = build([LONDON])
+        engine.set_shared_position(51.5096, -0.13484, now=1000.0)
+        snap = engine.snapshot(now=1001.0)
+        row = [c for c in snap["catalog"]["cameras"] if c["id"] == "tfl-00001.07450"][0]
+        self.assertEqual(row["status"], "unreachable")     # no frame has arrived
+        self.assertFalse(snap["camera"]["live"])
+        self.assertTrue(snap["camera"]["uncalibrated"])
+        self.assertIsNone(snap["camera"]["fetched_at"])
+
+    def test_the_summary_carries_the_count_and_the_source(self):
+        engine = build([LONDON, FAR])
+        summary = engine.snapshot(now=1000.0)["catalog"]
+        self.assertEqual(summary["count"], 2)
+        self.assertEqual(summary["source"], "test source")
+        self.assertEqual(len(summary["cameras"]), 2)
+
+
+class ChatCatalogTest(unittest.TestCase):
+    def snapshot(self, engine):
+        return engine.snapshot(now=1000.0)
+
+    def test_a_nearby_cameras_question_is_answered_from_the_catalog(self):
+        engine = build([LONDON, FAR])
+        reply = answer("which cameras are near me", self.snapshot(engine), WALKER)
+        self.assertIn("2 cameras in the catalog", reply)
+        self.assertIn("tfl-00001.07450", reply)
+
+    def test_the_nearest_camera_question_names_it(self):
+        engine = build([LONDON, FAR])
+        reply = answer("what is the nearest camera", self.snapshot(engine), WALKER)
+        self.assertIn("Piccadilly Circus", reply)
+
+    def test_an_unknown_camera_is_not_invented(self):
+        engine = build([LONDON])
+        reply = answer("what about camera xyz-42", self.snapshot(engine), WALKER)
+        self.assertIn("do not have a camera", reply)
+
+    def test_can_you_see_me_says_the_camera_sees_the_road(self):
+        engine = build([LONDON])
+        reply = answer("can you see me", self.snapshot(engine), WALKER)
+        self.assertIn("not you", reply)
+        self.assertIn("covers the road", reply.lower())
+
+    def test_the_model_context_carries_the_catalog(self):
+        engine = build([LONDON, FAR])
+        carried = facts(self.snapshot(engine), WALKER)
+        self.assertEqual(carried["catalog"]["count"], 2)
+        self.assertEqual(carried["catalog"]["cameras"][0]["id"], "tfl-00001.07450")
+        self.assertIn("status", carried["catalog"]["cameras"][0])
+
+
+if __name__ == "__main__":
+    unittest.main()

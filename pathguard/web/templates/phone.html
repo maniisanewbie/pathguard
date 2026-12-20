@@ -86,7 +86,8 @@ async function tick(){
     document.getElementById("crossing").textContent = w.distance_to_crossing_m.toFixed(0)+" m";
     document.getElementById("cam").textContent = s.camera.name;
     document.getElementById("feed").textContent = s.camera.source_kind === "file" ? "recorded clip" : s.camera.source_kind;
-    document.getElementById("mode").textContent = s.risk.mode === "presence" ? "presence only, no speed" : "measured";
+    document.getElementById("mode").textContent = (s.risk.mode === "presence" ? "presence only, no speed" : "measured")
+      + (s.camera.kind === "file" ? " · recorded fallback" : (s.camera.live ? " · live fetch" : " · stale"));
     document.getElementById("feed").textContent = s.camera.source_kind === "file" ? "recorded clip" : s.camera.source_kind;
     document.getElementById("mode").textContent = s.risk.mode === "presence" ? "presence only, no speed" : "measured";
     document.getElementById("veh").textContent = s.vehicles.length;

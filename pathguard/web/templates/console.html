@@ -124,8 +124,11 @@ async function tick(){
       wsrc.textContent = "simulated route (no fresh pin)";
       wsrc.style.color = "#8b9aab";
     }
+    const fetched = s.camera.fetched_at ? new Date(s.camera.fetched_at*1000).toLocaleTimeString() : "never";
+    const live = s.camera.live ? "live" : (s.camera.kind==="file" ? "recorded fallback" : "STALE, "+(s.camera.frame_age_s===null?"no frame":s.camera.frame_age_s+"s old"));
     document.getElementById("camtitle").textContent =
-      s.camera.id+" · "+s.camera.name+" · "+s.camera.source_kind;
+      s.camera.id+" · "+s.camera.name+" · "+s.camera.source_kind+" · "+live+" · fetched "+fetched+
+      (s.camera.uncalibrated?" · uncalibrated, no metres":"");
     // The panel follows the walker across a handover unless the operator has
     // pinned a camera; a feed from the previous camera would be the wrong road.
     const want = selected || s.camera.id;

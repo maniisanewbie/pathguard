@@ -109,7 +109,9 @@ class PlacementTest(unittest.TestCase):
         lat, lon = pin(engine, 50.0, camera_index=0)      # between the two stretches
         result = engine.set_shared_position(lat, lon, now=1000.0)
         self.assertFalse(result["placed"])
-        self.assertIn("outside the stretch", result["reason"])
+        self.assertTrue(result.get("not_in_view"))
+        self.assertIn("does not see the point at 50 m", result["reason"])
+        self.assertIn("no risk reading", result["reason"])
 
     def test_a_camera_with_no_frames_is_reported_rather_than_swapped(self):
         engine = build(frames=False)
@@ -200,7 +202,7 @@ class WebhookLocationTest(unittest.TestCase):
         answer = out["replies"][0]["answer"]
         self.assertIn("30 m along the corridor", answer)
         self.assertIn("30 m from the crossing", answer)
-        self.assertIn("CAM-1 is watching", answer)
+        self.assertIn("CAM-1 covers that stretch of road", answer)
 
     def test_a_pin_that_cannot_be_used_says_why(self):
         engine = build()

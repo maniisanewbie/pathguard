@@ -24,6 +24,8 @@ from .config import AppConfig, CameraConfig
 from .detection import VEHICLE_CLASS_IDS, Detector
 from .geometry import RoadAxis, in_region, latlon_to_station, station_to_latlon
 from .notify import WhatsAppChannel
+from .catalog import Catalog
+from .config import RoadConfig, SourceSpec
 from .risk import RANK, Risk, Vehicle, assess, assess_presence, is_escalation, refresh, speed_is_plausible
 from .sources import CameraSource, open_source
 from .speed import SpeedEstimator
@@ -74,6 +76,7 @@ class CameraState:
     updated_at: float = 0.0
     last_refresh_s: Optional[float] = None   # for a still camera: seconds between frames
     source_t: Optional[float] = None         # the source's own clock, in seconds
+    last_frame_wall: Optional[float] = None  # when the last frame arrived, wall clock
 
 
 class LiveState:
@@ -96,6 +99,8 @@ class LiveState:
         self.display_level = "clear"
         self.shared: Optional[dict] = None       # the last position shared over WhatsApp
         self.selection: str = "simulated route"  # why the active camera is the active one
+        self.extra: Dict[str, CameraConfig] = {}  # catalog cameras adopted at run time
+        self.catalog = None                       # set by the engine, see Engine.__init__
         self.display_until = 0.0
         self.frame_risk: Optional[Risk] = None
         self.alert_history: List[dict] = []
@@ -116,6 +121,12 @@ class LiveState:
             return self.display_risk_held
         return self.risk
 
+    def camera_config(self, camera_id: str):
+        """A configured camera or one adopted from the catalog."""
+        if camera_id in self.extra:
+            return self.extra[camera_id]
+        return self.cfg.camera(camera_id)
+
     def position(self, now: Optional[float] = None) -> Tuple[str, float]:
         """("shared" | "simulated", station in metres).
 
@@ -128,13 +139,43 @@ class LiveState:
             return "shared", float(self.shared["station_m"])
         return "simulated", self.walker.station_m
 
+    def catalog_summary(self, limit: int = 6) -> dict:
+        """What the catalog holds, and the honest status of the nearest cameras."""
+        if not self.catalog:
+            return {"count": 0, "cameras": []}
+        near = []
+        if self.walker.lat is not None and self.walker.lon is not None:
+            for entry, distance in self.catalog.near(self.walker.lat, self.walker.lon, limit):
+                state = self.cameras.get(entry.id)
+                if state is None:
+                    status = "not adopted"
+                elif not state.frames:
+                    status = "unreachable"
+                elif entry.kind == "file":
+                    status = "recorded fallback"
+                elif entry.kind == "still":
+                    status = "still image, live fetch"
+                else:
+                    status = "live stream"
+                near.append({
+                    "id": entry.id, "name": entry.name, "kind": entry.kind,
+                    "distance_m": round(distance), "status": status,
+                })
+        return {
+            "count": len(self.catalog),
+            "source": self.catalog.meta.get("source", ""),
+            "licence": self.catalog.meta.get("licence", ""),
+            "watching": self.active_camera_id,
+            "cameras": near,
+        }
+
     def active(self) -> CameraState:
         return self.cameras[self.active_camera_id]
 
     def snapshot(self, now: Optional[float] = None) -> dict:
         with self.lock:
             now = time.time() if now is None else now
-            cam = self.cfg.camera(self.active_camera_id)
+            cam = self.camera_config(self.active_camera_id)
             state = self.cameras[self.active_camera_id]
             if cam.has_coordinates:
                 self.walker.lat, self.walker.lon = station_to_latlon(
@@ -189,6 +230,12 @@ class LiveState:
                     "note": cam.note,
                     "covers_m": [cam.covers_m[0], cam.covers_m[1]],
                     "chosen_because": self.selection,
+                    "kind": cam.source.kind,
+                    "live": bool(state.frames) and state.last_frame_wall is not None
+                            and (now - state.last_frame_wall) <= max(5.0, 3.0 * (cam.source.poll_s or 1.0)),
+                    "fetched_at": None if state.last_frame_wall is None else round(state.last_frame_wall, 1),
+                    "frame_age_s": None if state.last_frame_wall is None else round(now - state.last_frame_wall, 1),
+                    "uncalibrated": cam.id in self.extra,
                     "refresh_s": state.last_refresh_s if state.mode == "presence" else None,
                 },
                 "cameras": [
@@ -202,7 +249,7 @@ class LiveState:
                         "vehicles": len(self.cameras[c.id].vehicles),
                         "refresh_s": self.cameras[c.id].last_refresh_s,
                     }
-                    for c in self.cfg.cameras
+                    for c in list(self.cfg.cameras) + list(self.extra.values())
                 ],
                 "risk": {
                     "level": shown.level,
@@ -218,6 +265,7 @@ class LiveState:
                     "live_level": self.risk.level,
                     "age_s": round(now - self.updated_at, 1),
                 },
+                "catalog": self.catalog_summary(),
                 "vehicles": vehicles[:10],
                 "vehicle_count": len(vehicles),
                 "alerts": self.alert_history[-8:],
@@ -281,6 +329,7 @@ class CameraWorker:
                 if self._last_frame_at is not None:
                     self.state.last_refresh_s = round(now - self._last_frame_at, 1)
                 self._last_frame_at = now
+                self.state.last_frame_wall = now
                 self.process(frame.image, frame.t)
                 frames_done += 1
                 if now - last_wall >= 1.0:
@@ -368,8 +417,11 @@ class Engine:
         notifier: Optional[WhatsAppChannel] = None,
     ) -> None:
         self.cfg = cfg
+        self.catalog = Catalog.load(cfg.catalog) if cfg.catalog else Catalog([])
         self.notifier = notifier if notifier is not None else WhatsAppChannel(cfg.whatsapp)
+        self._detector = detector
         self.state = LiveState(cfg)
+        self.state.catalog = self.catalog
         self.workers: Dict[str, CameraWorker] = {}
         for cam in cfg.cameras:
             worker = CameraWorker(cfg, cam, detector=detector, source=(sources or {}).get(cam.id))
@@ -458,6 +510,27 @@ class Engine:
             state.display_risk_held = None
             state.display_level = "clear"
 
+    def adopt(self, entry) -> Optional[CameraState]:
+        """Start scanning a catalog camera. Its frames are fetched from its source now."""
+        if entry.kind not in ("still", "stream") or not entry.url:
+            return None
+        if entry.id in self.workers:
+            return self.workers[entry.id].state
+        road = RoadConfig(points=((640, 0), (640, 720)), stations=(0.0, 60.0),
+                          bearing_deg=0.0, name=entry.name)
+        spec = SourceSpec(kind=entry.kind, url=entry.url, poll_s=entry.poll_s or 30.0)
+        cam = CameraConfig(
+            id=entry.id, name=entry.name, source=spec, crop=(0, 0, 1280, 720),
+            road=road, covers_m=(0.0, 60.0), lat=entry.lat, lon=entry.lon,
+            note="catalog camera, uncalibrated",
+        )
+        worker = CameraWorker(self.cfg, cam, detector=self._detector)
+        self.workers[cam.id] = worker
+        self.state.cameras[cam.id] = worker.state
+        self.state.extra[cam.id] = cam
+        worker.start()
+        return worker.state
+
     def set_shared_position(
         self, lat: float, lon: float, now: Optional[float] = None,
         name: str = "", address: str = "",
@@ -486,6 +559,30 @@ class Engine:
                 if best is None or score < best[0]:
                     best = (score, cam, station, offset, inside)
             if best is None:
+                found = self.catalog.nearest(lat, lon)
+                if found is not None:
+                    entry, distance = found
+                    state = self.adopt(entry)
+                    if state is None:
+                        return {"placed": False,
+                                "reason": f"the nearest catalog camera, {entry.id} {entry.name}, "
+                                          f"is not a source this build can scan"}
+                    self.state.active_camera_id = entry.id
+                    self.state.selection = (
+                        f"nearest public camera in the catalog, {distance:.0f} m from the shared pin; "
+                        f"it covers the road there, not the person, and it is uncalibrated: "
+                        f"no metres and no countdown"
+                    )
+                    self.state.shared = {"lat": lat, "lon": lon, "station_m": self.cfg.walker.crossing_m,
+                                         "offset_m": 0.0, "t": now, "camera": entry.id,
+                                         "name": name, "address": address}
+                    return {
+                        "placed": True, "camera": entry.id, "catalog": True, "in_view": False,
+                        "station_m": self.cfg.walker.crossing_m,
+                        "distance_to_crossing_m": 0.0,
+                        "offset_m": 0.0,
+                        "reason": self.state.selection,
+                    }
                 return {
                     "placed": False,
                     "reason": f"no camera covers that point: it is more than "
@@ -505,8 +602,10 @@ class Engine:
                     "placed": False,
                     "camera": cam.id,
                     "station_m": round(station, 1),
-                    "reason": f"that pin is at {station:.0f} m, outside the stretch {cam.id} watches "
-                              f"({cam.covers_m[0]:.0f}-{cam.covers_m[1]:.0f} m)",
+                    "not_in_view": True,
+                    "reason": f"{cam.id} covers the road from {cam.covers_m[0]:.0f} m to "
+                              f"{cam.covers_m[1]:.0f} m and does not see the point at {station:.0f} m, "
+                              f"so there is no risk reading for it",
                 }
             previous = self.state.active_camera_id
             if cam.id != previous:

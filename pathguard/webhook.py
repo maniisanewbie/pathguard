@@ -169,5 +169,7 @@ class Webhook:
             f"You are {result['station_m']:.0f} m along the corridor, "
             f"{result['distance_to_crossing_m']:.0f} m from the crossing. "
             f"Risk: {level}. {sentence + '.' if sentence else ''} "
-            f"Position from the pin you shared; {result['camera']} is watching."
+            + (f"Position from the pin you shared. {result['camera']} covers the road at that point, "
+               f"not you." if result.get("in_view") is False else
+               f"Position from the pin you shared; {result['camera']} covers that stretch of road.")
         )

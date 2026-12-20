@@ -375,6 +375,46 @@ Moving between two cameras whose stretches overlap is recorded as a **handover**
 moving to a camera in another place entirely is recorded as a **switch**. The
 console shows which, because they are not the same claim.
 
+### The camera catalog
+
+`configs/camera_catalog.json` is the catalog: 40 Transport for London JamCam
+cameras within 3 km of Piccadilly Circus, each with its coordinates and a JPEG
+endpoint, plus the two calibrated demo cameras so the demo still runs offline.
+It is written by `scripts/fetch_catalog.py`, which reads TfL's public JamCam
+list - no key, no account - and keeps only cameras with coordinates and an
+image. Attribution and licence are in the file and in
+[`docs/credits.md`](docs/credits.md): TfL open data, "Powered by TfL Open Data".
+
+A shared pin that no configured camera covers falls through to the catalog: the
+nearest catalog camera is adopted, fetched from its source **at that moment**,
+and scanned. The frames are live fetches, not a bundled clip; the demo's
+recorded file is the offline fallback and both pages label it as one. A camera
+that has produced no frame is reported `unreachable` and is never described as
+watching; the console shows the fetch time of the frame on screen, so live is
+provable rather than asserted. A last-good frame is never replayed as current.
+
+A catalog camera has no calibrated road axis here, so it is reported as
+uncalibrated: it detects and counts vehicles, and gives no metres and no
+countdown. A detection on a public feed is evidence that the method works on
+that frame, not a guarantee about that junction: the feeds are often low
+resolution, aimed at the carriageway rather than the footway, and can go
+offline.
+
+### What the camera is looking at, and what it is not
+
+This is a design boundary, not a limitation to be fixed later. The pin says
+which stretch of road the person is on. The camera watches that stretch.
+**Nothing follows the person, and nothing identifies them**: no face
+recognition, no re-identification, no tracking of a person between cameras. The
+bot never claims to see the walker; it says where the person is on the corridor,
+which camera covers that stretch, and what vehicles are approaching it. Asked
+"can you see me", it answers that the camera sees the road there, not the person.
+
+If the pin maps to a station the chosen camera does not actually cover, that is
+its own answer: the camera does not see that point, and there is no risk reading
+for it. It is distinct from a pin that is off the corridor entirely, which is
+refused with the distance from the road axis.
+
 ## 8. Demo and links
 
 - Repository: https://github.com/maniisanewbie/roadsafe
@@ -423,8 +463,9 @@ pathguard/
   sources/         file, stream and still cameras behind one interface
   web/             the phone page, the console, the JSON and MJPEG endpoints
 configs/urban_junction.json  camera, road calibration, walker, thresholds, feeds
+configs/camera_catalog.json  40 public TfL cameras + the two demo cameras
 scripts/           model and footage download
-tests/             179 tests: geometry, speed, tracking, risk, config, sources,
+tests/             191 tests: geometry, speed, tracking, risk, config, sources,
                    engine, notify, chat
 docs/              sources.md, results.md, calibration.md, operator-guide.md,
                    deployment.md, shot-list.md, screenshots

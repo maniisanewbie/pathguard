@@ -12,6 +12,7 @@ are here.
 | The opening shot of the recorded walkthrough, for context only | Kolkata Police North traffic guard distributing food, Kolkata street corner, 42 s, 1280x720 | CC BY-SA 4.0 | Indrajit Das, via Wikimedia Commons: https://commons.wikimedia.org/wiki/File:Kolkata_Police_North_traffic_guard_distributing_food_01.webm |
 | Candidate sources checked, not shipped | Statens vegvesen road cameras, E6 Midtskog and Vingnes, Norway | NLOD 1.0, credit Statens vegvesen | Statens vegvesen |
 | Candidate sources checked, not shipped | Caltrans CCTV, I-80 Castle Peak and US-50 Bedford Ave / Canal St, California | public domain, Caltrans Conditions of Use | Caltrans |
+| The camera catalog (`configs/camera_catalog.json`): 40 London cameras, stills fetched live | TfL JamCams, place list `https://api.tfl.gov.uk/Place/Type/JamCam` | TfL open data, "Powered by TfL Open Data" | Transport for London |
 | Live still feeds the console can poll | TfL JamCam `00001.07450`, Piccadilly Circus | TfL open data, "Powered by TfL Open Data" | Transport for London |
 | Live still feeds the console can poll | Fintraffic weather camera `C0150301`, Finland | CC BY 4.0 | Fintraffic / Digitraffic |
 

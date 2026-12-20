@@ -292,6 +292,7 @@ class AppConfig:
     whatsapp: WhatsAppConfig = WhatsAppConfig()
     chat: ChatConfig = ChatConfig()
     location: LocationConfig = LocationConfig()
+    catalog: str = ""
     feeds: Tuple[Dict[str, Any], ...] = ()
     path: str = ""
 
@@ -453,6 +454,9 @@ def load_config(path: str) -> AppConfig:
         max_offset_m=float(loc_raw.get("max_offset_m", 50.0)),
     )
 
+    catalog_raw = str(raw.get("catalog", "") or "")
+    catalog = os.path.normpath(os.path.join(root, catalog_raw)) if catalog_raw else ""
+
     return AppConfig(
         cameras=cameras,
         detector=detector,
@@ -462,6 +466,7 @@ def load_config(path: str) -> AppConfig:
         whatsapp=whatsapp,
         chat=chat,
         location=location,
+        catalog=catalog,
         feeds=tuple(raw.get("feeds", ())),
         path=os.path.abspath(path),
     )

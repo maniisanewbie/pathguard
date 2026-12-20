@@ -1,0 +1,435 @@
+{
+ "source": "Transport for London JamCams",
+ "url": "https://api.tfl.gov.uk/Place/Type/JamCam",
+ "licence": "TfL open data; TfL asks for the attribution 'Powered by TfL Open Data'",
+ "fetched_at": "2026-12-20T15:00:44+00:00",
+ "reference": {
+  "lat": 51.51,
+  "lon": -0.1345,
+  "radius_km": 3.0
+ },
+ "cameras": [
+  {
+   "id": "tfl-00001.07450",
+   "name": "Piccadilly Circus",
+   "lat": 51.5096,
+   "lon": -0.13484,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.07450.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 50
+  },
+  {
+   "id": "tfl-00001.07458",
+   "name": "Shaftesbury Ave / Macclesfield St",
+   "lat": 51.5121,
+   "lon": -0.13158,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.07458.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 309
+  },
+  {
+   "id": "tfl-00001.07550",
+   "name": "Charing Cross Rd/Cranbourne St",
+   "lat": 51.5113,
+   "lon": -0.1283,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.07550.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 453
+  },
+  {
+   "id": "tfl-00001.06592",
+   "name": "Piccadilly/St James St",
+   "lat": 51.5078,
+   "lon": -0.14052,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.06592.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 483
+  },
+  {
+   "id": "tfl-00001.07551",
+   "name": "Charing Cross Rd / Cambridge Circus",
+   "lat": 51.5131,
+   "lon": -0.12914,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.07551.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 506
+  },
+  {
+   "id": "tfl-00001.06502",
+   "name": "Trafalgar Square",
+   "lat": 51.5074,
+   "lon": -0.12765,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.06502.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 555
+  },
+  {
+   "id": "tfl-00001.07451",
+   "name": "Regent St/Conduit St",
+   "lat": 51.5132,
+   "lon": -0.14091,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.07451.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 569
+  },
+  {
+   "id": "tfl-00001.07301",
+   "name": "St Giles Circus",
+   "lat": 51.5165,
+   "lon": -0.13032,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.07301.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 778
+  },
+  {
+   "id": "tfl-00001.07300",
+   "name": "Shaftesbury Ave/High Holborn",
+   "lat": 51.5157,
+   "lon": -0.1261,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.07300.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 860
+  },
+  {
+   "id": "tfl-00001.06503",
+   "name": "Piccadilly/Whitehorse St",
+   "lat": 51.5054,
+   "lon": -0.14559,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.06503.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 922
+  },
+  {
+   "id": "tfl-00001.07500",
+   "name": "Northumberland Ave/Victoria Emb",
+   "lat": 51.5064,
+   "lon": -0.12224,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.07500.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 938
+  },
+  {
+   "id": "tfl-00001.07400",
+   "name": "Mortimer St/Gt Portland St",
+   "lat": 51.5176,
+   "lon": -0.1415,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.07400.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 974
+  },
+  {
+   "id": "tfl-00001.08860",
+   "name": "Oxford St/Vere St",
+   "lat": 51.5147,
+   "lon": -0.14721,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.08860.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 1023
+  },
+  {
+   "id": "tfl-00001.06590",
+   "name": "Strand/Lancaster Place",
+   "lat": 51.5114,
+   "lon": -0.11924,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.06590.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 1067
+  },
+  {
+   "id": "tfl-00001.06504",
+   "name": "Piccadilly/Down St",
+   "lat": 51.5044,
+   "lon": -0.1472,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.06504.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 1077
+  },
+  {
+   "id": "tfl-00001.08859",
+   "name": "Oxford St/Davies St",
+   "lat": 51.5144,
+   "lon": -0.1494,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.08859.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 1141
+  },
+  {
+   "id": "tfl-00001.06501",
+   "name": "Parliament Square",
+   "lat": 51.5011,
+   "lon": -0.12628,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.06501.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 1142
+  },
+  {
+   "id": "tfl-00001.07600",
+   "name": "Kingsway/High Holborn",
+   "lat": 51.5177,
+   "lon": -0.12056,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.07600.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 1290
+  },
+  {
+   "id": "tfl-00001.08751",
+   "name": "Park Lane Opposite Stanhope Gate",
+   "lat": 51.5066,
+   "lon": -0.15277,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.08751.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 1320
+  },
+  {
+   "id": "tfl-00001.02500",
+   "name": "Victoria Embkmt/Temple Place",
+   "lat": 51.5107,
+   "lon": -0.11512,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.02500.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 1343
+  },
+  {
+   "id": "tfl-00001.08750",
+   "name": "Hyde Park Corner/Park Lane",
+   "lat": 51.5033,
+   "lon": -0.15099,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.08750.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 1363
+  },
+  {
+   "id": "tfl-00001.07590",
+   "name": "Southampton Row/Vernon Place",
+   "lat": 51.5191,
+   "lon": -0.12116,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.07590.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 1370
+  },
+  {
+   "id": "tfl-00001.08752",
+   "name": "Park Lane South of Mount Street",
+   "lat": 51.5089,
+   "lon": -0.15462,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.08752.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 1398
+  },
+  {
+   "id": "tfl-00001.08858",
+   "name": "Oxford St/Orchard St",
+   "lat": 51.514,
+   "lon": -0.15409,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.08858.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 1427
+  },
+  {
+   "id": "tfl-00001.07591",
+   "name": "Theobalds Rd/Boswell St",
+   "lat": 51.5196,
+   "lon": -0.12019,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.07591.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 1456
+  },
+  {
+   "id": "tfl-00001.06522",
+   "name": "Bressenden Place / Stag Place",
+   "lat": 51.4976,
+   "lon": -0.14207,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.06522.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 1475
+  },
+  {
+   "id": "tfl-00001.06509",
+   "name": "Grosvenor/Chapel St",
+   "lat": 51.5005,
+   "lon": -0.14971,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.06509.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 1491
+  },
+  {
+   "id": "tfl-00001.06514",
+   "name": "Grosvenor Pl/Hyde Pk Cnr",
+   "lat": 51.5018,
+   "lon": -0.15163,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.06514.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 1496
+  },
+  {
+   "id": "tfl-00001.04223",
+   "name": "Waterloo Bridge south",
+   "lat": 51.5053,
+   "lon": -0.11402,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.04223.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 1511
+  },
+  {
+   "id": "tfl-00001.04225",
+   "name": "York Road opp Mepham St",
+   "lat": 51.5043,
+   "lon": -0.11464,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.04225.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 1514
+  },
+  {
+   "id": "tfl-00001.04226",
+   "name": "York Road/Leake Street",
+   "lat": 51.5024,
+   "lon": -0.11633,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.04226.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 1515
+  },
+  {
+   "id": "tfl-00001.06515",
+   "name": "Hyde Park Corner",
+   "lat": 51.5021,
+   "lon": -0.15238,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.06515.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 1518
+  },
+  {
+   "id": "tfl-00001.08950",
+   "name": "Portman Square/Orchard St",
+   "lat": 51.5155,
+   "lon": -0.1546,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.08950.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 1519
+  },
+  {
+   "id": "tfl-00001.07389",
+   "name": "University St/Gower St",
+   "lat": 51.5239,
+   "lon": -0.1341,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.07389.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 1546
+  },
+  {
+   "id": "tfl-00001.07390",
+   "name": "Tottenham Court Rd/Grafton Way",
+   "lat": 51.5238,
+   "lon": -0.13724,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.07390.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 1546
+  },
+  {
+   "id": "tfl-00001.04502",
+   "name": "Westminster Bridge/York Rd",
+   "lat": 51.5009,
+   "lon": -0.11762,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.04502.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 1546
+  },
+  {
+   "id": "tfl-00001.06507",
+   "name": "Victoria St/Bressenden Place",
+   "lat": 51.4966,
+   "lon": -0.14156,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.06507.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 1568
+  },
+  {
+   "id": "tfl-00001.06512",
+   "name": "Hobart Place/Grosvenor Place",
+   "lat": 51.4982,
+   "lon": -0.14693,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.06512.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 1569
+  },
+  {
+   "id": "tfl-00001.08753",
+   "name": "Park Lane / Upper Grosvenor St",
+   "lat": 51.5101,
+   "lon": -0.1572,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.08753.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 1571
+  },
+  {
+   "id": "tfl-00001.06519",
+   "name": "Buckingham Palace Rd/Eaton Lane",
+   "lat": 51.4972,
+   "lon": -0.14465,
+   "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.06519.jpg",
+   "kind": "still",
+   "poll_s": 30,
+   "distance_from_reference_m": 1587
+  },
+  {
+   "id": "CAM-1",
+   "name": "Junction, upstream approach",
+   "lat": 47.580686978680426,
+   "lon": -122.1409127574248,
+   "url": "",
+   "kind": "file",
+   "poll_s": 0,
+   "path": "data/demo_junction.mp4",
+   "note": "demo camera, calibrated, runs offline"
+  },
+  {
+   "id": "CAM-2",
+   "name": "Junction, crossing side",
+   "lat": 47.580686978680426,
+   "lon": -122.1409127574248,
+   "url": "",
+   "kind": "file",
+   "poll_s": 0,
+   "path": "data/demo_junction.mp4",
+   "note": "demo camera, calibrated, runs offline"
+  }
+ ]
+}
