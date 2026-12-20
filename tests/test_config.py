@@ -77,6 +77,20 @@ class ConfigTest(unittest.TestCase):
         with self.assertRaises(ConfigError):
             SourceSpec(kind="file")
 
+    def test_a_camera_without_coordinates_says_so(self):
+        path = write_config(self.tmp)
+        with open(path, encoding="utf-8") as fh:
+            raw = json.load(fh)
+        del raw["camera"]["lat"], raw["camera"]["lon"]
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(raw, fh)
+        cfg = load_config(path)
+        self.assertFalse(cfg.camera.has_coordinates)
+        self.assertIsNone(cfg.camera.lat)
+
+    def test_a_camera_with_coordinates_has_them(self):
+        self.assertTrue(load_config(write_config(self.tmp)).camera.has_coordinates)
+
     def test_demo_config_loads(self):
         cfg = load_config("configs/demo.json")
         self.assertEqual(cfg.camera.source.kind, "file")

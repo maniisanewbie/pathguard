@@ -50,7 +50,7 @@ async function tick(){
     const s=await (await fetch("/api/state",{cache:"no-store"})).json();
     document.getElementById("wpos").textContent=s.walker.station_m.toFixed(0)+" m along the street";
     document.getElementById("wcross").textContent=s.walker.distance_to_crossing_m.toFixed(0)+" m";
-    document.getElementById("wlat").textContent=s.walker.lat.toFixed(5)+", "+s.walker.lon.toFixed(5);
+    document.getElementById("wlat").textContent=(s.walker.lat===null||s.walker.lon===null)?"location not published":s.walker.lat.toFixed(5)+", "+s.walker.lon.toFixed(5);
     document.getElementById("wstate").textContent=s.walker.state;
     const lvl=s.risk.level, ttc=s.risk.ttc_s, msg=s.risk.message;
     const b=document.getElementById("badge"); b.className="badge "+lvl; b.textContent=lvl.toUpperCase();

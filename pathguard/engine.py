@@ -36,8 +36,8 @@ class Walker:
     crossing_m: float = 236.0
     route_start_m: float = 30.0
     route_end_m: float = 250.0
-    lat: float = 0.0
-    lon: float = 0.0
+    lat: Optional[float] = None
+    lon: Optional[float] = None
     state: str = "walking"
 
     def step(self, dt: float) -> None:
@@ -95,13 +95,16 @@ class LiveState:
         with self.lock:
             now = time.time()
             cam = self.cfg.camera
-            self.walker.lat, self.walker.lon = station_to_latlon(
-                self.walker.station_m,
-                self.walker.crossing_m,
-                cam.lat,
-                cam.lon,
-                self.cfg.road.bearing_deg,
-            )
+            if cam.has_coordinates:
+                self.walker.lat, self.walker.lon = station_to_latlon(
+                    self.walker.station_m,
+                    self.walker.crossing_m,
+                    cam.lat,
+                    cam.lon,
+                    self.cfg.road.bearing_deg,
+                )
+            else:
+                self.walker.lat = self.walker.lon = None
             vehicles = [
                 {
                     "id": v.track_id,
@@ -131,8 +134,8 @@ class LiveState:
                 "walker": {
                     "station_m": round(self.walker.station_m, 1),
                     "state": self.walker.state,
-                    "lat": round(self.walker.lat, 6),
-                    "lon": round(self.walker.lon, 6),
+                    "lat": None if self.walker.lat is None else round(self.walker.lat, 6),
+                    "lon": None if self.walker.lon is None else round(self.walker.lon, 6),
                     "speed_mps": self.walker.speed_mps,
                     "distance_to_crossing_m": round(self.walker.distance_to_crossing_m, 1),
                 },

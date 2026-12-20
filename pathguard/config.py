@@ -152,14 +152,18 @@ class UiConfig:
 class CameraConfig:
     id: str
     name: str
-    lat: float
-    lon: float
     source: SourceSpec
     crop: Tuple[int, int, int, int]
     detect_roi: Optional[Tuple[int, int, int, int]] = None
     mask: Tuple[Tuple[int, int, int, int], ...] = ()
     trim_bottom: int = 0
     note: str = ""
+    lat: Optional[float] = None      # absent when the publisher gives no coordinates
+    lon: Optional[float] = None
+
+    @property
+    def has_coordinates(self) -> bool:
+        return self.lat is not None and self.lon is not None
 
     @property
     def roi(self) -> Tuple[int, int, int, int]:
@@ -223,14 +227,14 @@ def load_config(path: str) -> AppConfig:
     camera = CameraConfig(
         id=str(cam_raw.get("id", "CAM-1")),
         name=str(_need(cam_raw, "name", "camera")),
-        lat=float(_need(cam_raw, "lat", "camera")),
-        lon=float(_need(cam_raw, "lon", "camera")),
         source=source,
         crop=_region(_need(cam_raw, "crop", "camera"), "camera.crop"),
         detect_roi=_region(cam_raw["detect_roi"], "camera.detect_roi") if cam_raw.get("detect_roi") else None,
         mask=tuple(_region(m, "camera.mask") for m in cam_raw.get("mask", ())),
         trim_bottom=int(cam_raw.get("trim_bottom", 0)),
         note=str(cam_raw.get("note", "")),
+        lat=None if cam_raw.get("lat") is None else float(cam_raw["lat"]),
+        lon=None if cam_raw.get("lon") is None else float(cam_raw["lon"]),
     )
 
     det_raw = raw.get("detector", {})

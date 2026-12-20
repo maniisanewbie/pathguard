@@ -71,7 +71,7 @@ async function tick(){
   try{
     const r=await fetch("/api/state",{cache:"no-store"}); const s=await r.json();
     const w=s.walker, risk=s.risk;
-    document.getElementById("gps").textContent = w.lat.toFixed(5)+", "+w.lon.toFixed(5);
+    document.getElementById("gps").textContent = (w.lat===null||w.lon===null) ? "location not published" : w.lat.toFixed(5)+", "+w.lon.toFixed(5);
     document.getElementById("where").textContent = w.station_m.toFixed(0)+" m along the street";
     document.getElementById("crossing").textContent = w.distance_to_crossing_m.toFixed(0)+" m";
     document.getElementById("cam").textContent = s.camera.name;
