@@ -66,11 +66,15 @@ def annotate(
     tracked = sorted(vehicles, key=lambda v: (v.box[2] - v.box[0]) * (v.box[3] - v.box[1]), reverse=True)
     for i, v in enumerate(tracked):
         x1, y1, x2, y2 = (int(v.box[0]), int(v.box[1]), int(v.box[2]), int(v.box[3]))
+        known = getattr(v, "speed_known", True)
         moving = mode == "presence" or abs(v.speed_mps * 3.6) >= 7.0
         colour = AMBER if moving else GREY
         cv2.rectangle(img, (x1, y1), (x2, y2), colour, 2 if moving else 1)
-        if i < MAX_LABELS and moving and (x2 - x1) > 24 and (y2 - y1) > 18:
-            label = f"#{v.track_id}" if mode == "presence" else f"#{v.track_id} {v.speed_kmh:.0f}"
+        if i < MAX_LABELS and (moving or not known) and (x2 - x1) > 24 and (y2 - y1) > 18:
+            if mode == "presence" or not known:
+                label = f"#{v.track_id}"          # tracked, speed not measured yet
+            else:
+                label = f"#{v.track_id} {v.speed_kmh:.0f}"
             _label(img, label, (x1, max(40, y1 - 4)), colour)
 
     # The walker, when this camera's stretch is the one they are in.

@@ -2,8 +2,10 @@
   "detector": {
     "model": "models/yolox.onnx",
     "input_size": 640,
-    "score_threshold": 0.28,
-    "nms_threshold": 0.45
+    "score_threshold": 0.15,
+    "nms_threshold": 0.55,
+    "per_class_nms": true,
+    "max_boxes": 60
   },
   "cameras": [
     {

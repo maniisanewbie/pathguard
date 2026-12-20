@@ -268,6 +268,24 @@ Failing, in the order that matters:
   a brightness test on a dark frame, and drifting needs a lateral speed, which is
   the noisiest thing here. `docs/results.md` says which is which.
 
+**How much of the junction it actually sees.** The detector is YOLOX-S on a
+640 input, and on this night footage it misses more than it finds if it is
+asked politely. The settings were chosen by measurement, not by taste:
+`scripts/eval_clip.py` runs the real camera loop over the clip and counts what
+the page would show. On 140 sampled frames of the Bandung clip, the earlier
+settings (0.28 confidence, one NMS across all classes, vehicles hidden until
+their speed was known) put 0.40 vehicles in view on average, never more than 2,
+with 88 frames showing none and 7 distinct ids over the run. The settings in
+`configs/urban_junction_bandung.json` now (0.15 confidence, NMS per class,
+vehicles listed as soon as they are tracked) put 1.61 in view on average, up to
+9, 56 frames showing none - and that is the footage itself, whose lights are
+red and road empty for the last half of the clip - with 25 distinct ids. The
+classes come from the same head: cars and trucks are found at this resolution,
+two-wheelers mostly are not, so a two-wheeler that is found is reported as one
+and the rest are simply not claimed. Per-class NMS is the setting that matters
+most in this frame: a two-wheeler and a car overlap, and one NMS across all
+classes deletes one of them.
+
 Full detail: [`docs/results.md`](docs/results.md).
 
 ## 7. Alerts on WhatsApp (built, off by default)

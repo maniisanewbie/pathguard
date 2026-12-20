@@ -61,7 +61,7 @@ class Track:
 class Tracker:
     """Greedy IoU matching, one class per track, constant-velocity prediction."""
 
-    def __init__(self, iou_threshold: float = 0.25, max_age: int = 8, min_hits: int = 3) -> None:
+    def __init__(self, iou_threshold: float = 0.25, max_age: int = 8, min_hits: int = 2) -> None:
         self.iou_threshold = iou_threshold
         self.max_age = max_age
         self.min_hits = min_hits

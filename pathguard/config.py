@@ -83,6 +83,8 @@ class DetectorConfig:
     input_size: int = 640
     score_threshold: float = 0.30
     nms_threshold: float = 0.45
+    per_class_nms: bool = True
+    max_boxes: int = 60
 
     def __post_init__(self) -> None:
         if not 0.0 < self.score_threshold < 1.0:
@@ -465,6 +467,8 @@ def load_config(path: str) -> AppConfig:
         input_size=int(det_raw.get("input_size", 640)),
         score_threshold=float(det_raw.get("score_threshold", 0.30)),
         nms_threshold=float(det_raw.get("nms_threshold", 0.45)),
+        per_class_nms=bool(det_raw.get("per_class_nms", True)),
+        max_boxes=int(det_raw.get("max_boxes", 60)),
     )
 
     walker = WalkerConfig(**{k: float(v) for k, v in raw.get("walker", {}).items()})

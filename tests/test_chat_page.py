@@ -255,8 +255,8 @@ class StagePageTest(unittest.TestCase):
         page = self.page()
         self.assertIn('src="/stream"', page)
         self.assertIn('fetch("/api/chat"', page)
-        self.assertIn("VEHICLES IN VIEW", page)
-        self.assertIn("FASTEST IN VIEW", page)
+        self.assertIn("Vehicles in view", page)
+        self.assertIn("Fastest in view", page)
 
     def test_it_says_plainly_that_this_clip_has_no_speeder(self):
         page = self.page()
@@ -266,7 +266,7 @@ class StagePageTest(unittest.TestCase):
 
     def test_it_is_dark_only(self):
         page = self.page()
-        self.assertIn("--bg:#080b10", page)
+        self.assertIn("--bg:#070a0e", page)
         self.assertNotIn("prefers-color-scheme", page)
 
 
@@ -313,7 +313,8 @@ class VehicleTypeTest(unittest.TestCase):
     def test_the_panel_is_on_the_page(self):
         import pathlib
         page = pathlib.Path("pathguard/web/templates/stage.html").read_text()
-        self.assertIn("IN VIEW NOW · TYPE, ID, SPEED", page)
+        self.assertIn("In view now", page)
+        self.assertIn("<span>Id</span><span>Speed</span>", page)
         self.assertIn('id="vrows"', page)
         self.assertIn("v.type", page)
 

@@ -207,7 +207,8 @@ class LiveState:
                     "station_m": round(v.station_m, 1),
                     "offset_m": round(v.offset_m, 1),
                     "speed_kmh": None
-                    if state.mode == "presence" or not speed_is_plausible(v, self.cfg.risk)
+                    if (not v.speed_known or state.mode == "presence"
+                        or not speed_is_plausible(v, self.cfg.risk))
                     else round(v.speed_kmh, 0),
                     "gap_m": round(self.walker.station_m - v.station_m, 1),
                     # A vehicle going the wrong way is moving; it is not parked.
@@ -415,14 +416,18 @@ class CameraWorker:
                 est = self.speeds.setdefault(tr.track_id, self._speed_estimator())
                 est.add(t, station)
                 speed = est.speed()
-                if speed is None:
-                    continue          # not enough motion yet to claim a speed
+                known = speed is not None
+                if not known:
+                    # Too few fixes to claim a speed yet. The vehicle is still
+                    # in view and is listed, with no number rather than a wrong one.
+                    speed = 0.0
                 lat = self.laterals.setdefault(tr.track_id, SpeedEstimator())
                 lat.add(t, offset)
                 offset_mps = lat.speed() or 0.0
             else:
                 speed = 0.0           # a still cannot measure it, and we do not invent it
                 offset_mps = 0.0
+                known = False
             x1, y1 = int(max(0, tr.box[0])), int(max(0, tr.box[1]))
             x2, y2 = int(min(frame.shape[1] - 1, tr.box[2])), int(min(frame.shape[0] - 1, tr.box[3]))
             unlit = False
@@ -438,6 +443,7 @@ class CameraWorker:
                 offset_mps=offset_mps,
                 unlit=unlit,
                 class_name=tr.class_name,
+                speed_known=known,
             )
         for vid in [v for v, veh in self.state.vehicles.items() if v not in seen and now - veh.seen_at > STALE_AFTER_S]:
             del self.state.vehicles[vid]

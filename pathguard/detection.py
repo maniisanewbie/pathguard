@@ -56,6 +56,8 @@ class Detector:
         classes: Optional[Sequence[int]] = None,
         swap_rb: bool = True,
         scale: float = 1.0,
+        per_class_nms: bool = True,
+        max_boxes: int = 0,
     ) -> None:
         if not os.path.exists(model_path):
             raise FileNotFoundError(
@@ -76,6 +78,8 @@ class Detector:
         self.classes = set(classes) if classes is not None else None
         self.swap_rb = swap_rb
         self.scale = scale
+        self.per_class_nms = per_class_nms
+        self.max_boxes = int(max_boxes)
 
     # -- preprocessing -------------------------------------------------
     def _letterbox(self, img: np.ndarray) -> Tuple[np.ndarray, float, int, int]:
@@ -114,9 +118,20 @@ class Detector:
         y2 = np.clip(cy + bh / 2, 0, h - 1)
 
         rects = np.stack([x1, y1, x2 - x1, y2 - y1], axis=1)
-        keep = cv2.dnn.NMSBoxes(
-            rects.tolist(), scores.tolist(), self.score_threshold, self.nms_threshold
-        )
+        if self.per_class_nms:
+            # Two classes can sit on the same pixels - a two-wheeler beside a car
+            # - and a class-agnostic NMS throws one of them away.
+            keep = cv2.dnn.NMSBoxesBatched(
+                rects.tolist(), scores.tolist(), ids.tolist(),
+                self.score_threshold, self.nms_threshold,
+            )
+        else:
+            keep = cv2.dnn.NMSBoxes(
+                rects.tolist(), scores.tolist(), self.score_threshold, self.nms_threshold
+            )
+        keep = np.array(keep).flatten()
+        if self.max_boxes > 0 and len(keep) > self.max_boxes:
+            keep = keep[np.argsort(-scores[keep])][: self.max_boxes]
         if len(keep) == 0:
             return []
         return [
@@ -124,7 +139,7 @@ class Detector:
                 float(x1[i]), float(y1[i]), float(x2[i]), float(y2[i]),
                 float(scores[i]), int(ids[i]), COCO_NAMES.get(int(ids[i]), str(ids[i])),
             )
-            for i in np.array(keep).flatten()
+            for i in keep
         ]
 
     def _decode_grid(self, out: np.ndarray) -> np.ndarray:

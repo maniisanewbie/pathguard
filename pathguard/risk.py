@@ -34,6 +34,7 @@ class Vehicle:
     offset_mps: float = 0.0     # lateral speed, positive away from the axis
     unlit: bool = False         # no bright cluster in the box, measured on a dark frame
     class_name: str = "vehicle"  # the detector's own class, never a guess
+    speed_known: bool = True     # False until there are enough fixes to measure it
 
     @property
     def speed_kmh(self) -> float:
@@ -88,6 +89,8 @@ def candidates(
     """Vehicles that could reach the walker, nearest conflict first."""
     out: List[Tuple[float, float, Vehicle]] = []
     for v in vehicles:
+        if not v.speed_known:
+            continue
         if v.speed_mps < cfg.min_speed_kmh / 3.6:
             continue
         if abs(v.offset_m) > cfg.max_offset_m:
