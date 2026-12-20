@@ -11,9 +11,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Dict, Optional
 
-from ..chat import LlmChat
+from ..chat import WALKER, LlmChat
 from ..engine import Engine
-from ..webhook import Webhook
+from ..telegram import TelegramBot
+from ..webhook import Webhook, location_sentence
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 FILM = Path(__file__).resolve().parents[2] / "docs" / "media" / "demo.mp4"
@@ -22,20 +23,76 @@ FILM = Path(__file__).resolve().parents[2] / "docs" / "media" / "demo.mp4"
 def load_templates(directory: Path = TEMPLATES) -> Dict[str, bytes]:
     """Read the pages once at startup rather than on every request."""
     pages = {}
-    for name in ("home", "phone", "console"):
+    for name in ("home", "phone", "console", "chat"):
         pages[name] = (directory / f"{name}.html").read_bytes()
     return pages
 
 
+CHAT_PER_SESSION = 40          # questions one browser session may ask
+CHAT_WINDOW_S = 1800.0         # ... in this window
+CHAT_GLOBAL = 400              # and questions the page as a whole may ask
+
+
+class ChatDesk:
+    """The /chat page: the same answers as WhatsApp, with a cap on the model.
+
+    The page talks to this, this talks to the same LlmChat and the same live
+    snapshot the webhook does, so a question asked in a browser gets the answer
+    WhatsApp would give. The model key never leaves the server: the browser sends
+    text and receives text.
+    """
+
+    def __init__(self, chat, state, per_session: int = CHAT_PER_SESSION,
+                 window_s: float = CHAT_WINDOW_S, global_cap: int = CHAT_GLOBAL) -> None:
+        self.chat = chat
+        self.state = state
+        self.per_session = per_session
+        self.window_s = window_s
+        self.global_cap = global_cap
+        self._seen: Dict[str, list] = {}
+        self._all: list = []
+
+    def _capped(self, session: str, now: float) -> bool:
+        recent = [t for t in self._seen.get(session, []) if now - t < self.window_s]
+        self._seen[session] = recent
+        self._all = [t for t in self._all if now - t < self.window_s]
+        return len(recent) >= self.per_session or len(self._all) >= self.global_cap
+
+    def ask(self, session: str, text: str, now: Optional[float] = None) -> tuple:
+        now = time.time() if now is None else now
+        text = (text or "").strip()[:300]
+        if not text:
+            return 200, {"answer": "Ask me something and I will answer from the live state."}
+        if self._capped(session, now):
+            return 429, {"answer": "That is as many questions as this page will send for now. "
+                                   "Try again in a little while."}
+        self._seen.setdefault(session, []).append(now)
+        self._all.append(now)
+        snapshot = self.state() if callable(self.state) else {}
+        reply = self.chat.answer(text, snapshot, WALKER)
+        return 200, {"answer": reply, "source": "the live state"}
+
+
 def serve(engine: Engine, host: str = "127.0.0.1", port: int = 8090) -> ThreadingHTTPServer:
     pages = load_templates()
+    chat_layer = LlmChat(engine.cfg.chat)
+    desk = ChatDesk(chat_layer, engine.state.snapshot)
     hook = Webhook(
         engine.cfg.whatsapp,
         channel=engine.notifier,
-        chat=LlmChat(engine.cfg.chat),
+        chat=chat_layer,
         state=engine.state.snapshot,   # the same call /api/state makes
         on_location=engine.set_shared_position,
     )
+
+    # Telegram, if a token is in the environment: same answers, same state.
+    telegram = TelegramBot(
+        answer=lambda text: chat_layer.answer(text, engine.state.snapshot(), WALKER),
+        on_location=lambda lat, lon: location_sentence(
+            engine.set_shared_position(lat, lon), engine.state.snapshot()),
+    )
+    if telegram.start():
+        print("[telegram] polling for messages", flush=True)
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.0"
@@ -58,6 +115,8 @@ def serve(engine: Engine, host: str = "127.0.0.1", port: int = 8090) -> Threadin
                 self._send(200, pages["phone"], "text/html; charset=utf-8")
             elif path == "/console":
                 self._send(200, pages["console"], "text/html; charset=utf-8")
+            elif path == "/chat":
+                self._send(200, pages["chat"], "text/html; charset=utf-8")
             elif path == "/api/state":
                 body = json.dumps(engine.state.snapshot()).encode()
                 self._send(200, body, "application/json")
@@ -108,6 +167,19 @@ def serve(engine: Engine, host: str = "127.0.0.1", port: int = 8090) -> Threadin
 
         def do_POST(self) -> None:  # noqa: N802
             path = self.path.split("?")[0]
+            if path == "/api/chat":
+                length = int(self.headers.get("Content-Length") or 0)
+                raw = self.rfile.read(length) if length else b""
+                try:
+                    body = json.loads(raw.decode() or "{}")
+                except (ValueError, UnicodeDecodeError):
+                    self._send(400, b'{"answer": "That was not a question I could read."}',
+                               "application/json")
+                    return
+                session = str(body.get("session") or "anonymous")[:64]
+                code, payload = desk.ask(session, str(body.get("text") or ""))
+                self._send(code, json.dumps(payload).encode(), "application/json")
+                return
             if path != "/webhook":
                 self._send(404, b"not found", "text/plain")
                 return

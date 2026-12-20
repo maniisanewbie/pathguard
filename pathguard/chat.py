@@ -140,6 +140,13 @@ def _watching(snapshot: Dict[str, object]) -> str:
         return "No camera is watching this stretch."
     mode = str(cam.get("mode", ""))
     head = f"{cam.get('id')} {cam.get('name')} covers the stretch of road you are on"
+    if cam.get("speed_is_estimate"):
+        # Measured means calibrated, and this camera is not: say what it is.
+        return (head + " - it is a recording of a live camera, and it is not calibrated, so the "
+                       "speeds it gives are estimates. It sees the road there, not you."
+                if cam.get("recorded") else
+                head + " - it is not calibrated, so the speeds it gives are estimates. "
+                       "It sees the road there, not you.")
     if mode == "measured":
         return head + " - measured, so speeds and a countdown are real. It sees the road there, not you."
     return head + " - presence only, so distance and no countdown. It sees the road there, not you."
