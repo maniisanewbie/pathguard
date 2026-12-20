@@ -1,0 +1,79 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>PathGuard console</title>
+<style>
+:root{--bg:#0b0f14;--card:#131a22;--line:#1f2a35;--text:#e8eef5;--dim:#8b9aab;
+--clear:#3ecf8e;--watch:#e3b341;--warn:#f0883e;--danger:#f85149}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);
+font:14px/1.5 ui-sans-serif,system-ui,sans-serif;padding:18px}
+header{display:flex;align-items:baseline;gap:14px;margin-bottom:14px}
+h1{font-size:15px;letter-spacing:.22em;margin:0;color:#cbd5e1}
+.tag{font-size:12px;color:var(--dim)}
+.grid{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(300px,1fr);gap:16px;align-items:start}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.panel h2{font-size:11px;letter-spacing:.18em;color:var(--dim);margin:0;padding:10px 14px;border-bottom:1px solid var(--line)}
+img{width:100%;display:block}
+.body{padding:12px 14px}
+.kv{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
+.kv:last-child{border-bottom:0}.kv span:first-child{color:var(--dim)}
+.badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:11px;letter-spacing:.14em;font-weight:700}
+.badge.clear{background:#0f2a1e;color:var(--clear)}.badge.watch{background:#2a2310;color:var(--watch)}
+.badge.warn{background:#2a1a0d;color:var(--warn)}.badge.danger{background:#2a0f12;color:var(--danger)}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th{text-align:left;color:var(--dim);font-weight:500;font-size:11px;letter-spacing:.1em;padding:6px 0}
+td{padding:6px 0;border-top:1px solid var(--line)}
+</style></head><body>
+<header><h1>PATHGUARD · CONSOLE</h1><span class="tag">pedestrian-first conflict detection</span></header>
+<div class="grid">
+  <div class="panel"><h2 id="camtitle">CAMERA</h2><img src="/stream" alt="camera"></div>
+  <div>
+    <div class="panel"><h2>WALKER</h2><div class="body">
+      <div class="kv"><span>Position</span><span id="wpos">—</span></div>
+      <div class="kv"><span>Distance to crossing</span><span id="wcross">—</span></div>
+      <div class="kv"><span>Coordinates</span><span id="wlat">—</span></div>
+      <div class="kv"><span>State</span><span id="wstate">—</span></div>
+      <div class="kv"><span>Source</span><span id="wsrc">—</span></div>
+    </div></div>
+    <div class="panel" style="margin-top:16px"><h2>RISK</h2><div class="body">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span id="badge" class="badge clear">CLEAR</span><span id="ttc" style="font-size:22px;font-weight:700">—</span>
+      </div>
+      <div id="msg" style="color:var(--dim);margin-top:8px;font-size:13px">—</div>
+    </div></div>
+    <div class="panel" style="margin-top:16px"><h2>VEHICLES IN VIEW</h2><div class="body">
+      <table><thead><tr><th>ID</th><th>SPEED</th><th>GAP</th></tr></thead><tbody id="rows"></tbody></table>
+      <div id="vnote" style="color:var(--dim);font-size:12px;padding-top:8px"></div>
+    </div></div>
+  </div>
+</div>
+<script>
+let lastAlert=null;
+async function tick(){
+  try{
+    const s=await (await fetch("/api/state",{cache:"no-store"})).json();
+    document.getElementById("wpos").textContent=s.walker.station_m.toFixed(0)+" m along the street";
+    document.getElementById("wcross").textContent=s.walker.distance_to_crossing_m.toFixed(0)+" m";
+    document.getElementById("wlat").textContent=s.walker.lat.toFixed(5)+", "+s.walker.lon.toFixed(5);
+    document.getElementById("wstate").textContent=s.walker.state;
+    if(s.risk.level!=="clear") lastAlert={level:s.risk.level,ttc:s.risk.ttc_s,msg:s.risk.message,at:Date.now()};
+    if(!lastAlert && s.alerts && s.alerts.length){
+      const a=s.alerts[s.alerts.length-1], t=a.t*1000;
+      if(Date.now()-t<8000) lastAlert={level:a.level,ttc:a.ttc_s,msg:`Vehicle ${a.vehicle} at ${a.speed_kmh} km/h`,at:t};
+    }
+    let lvl=s.risk.level, ttc=s.risk.ttc_s, msg=s.risk.message;
+    if(s.risk.level==="clear" && lastAlert && Date.now()-lastAlert.at<6000){ lvl=lastAlert.level; ttc=lastAlert.ttc; msg=lastAlert.msg; }
+    const b=document.getElementById("badge"); b.className="badge "+lvl; b.textContent=lvl.toUpperCase();
+    document.getElementById("ttc").textContent = ttc!==null ? ttc.toFixed(1)+" s" : "—";
+    document.getElementById("msg").textContent = msg;
+    document.getElementById("camtitle").textContent =
+      s.camera.id+" · "+s.camera.name+" · "+s.camera.source_kind;
+    document.getElementById("wsrc").textContent = s.camera.source_label;
+    const moving = s.vehicles.filter(v=>v.moving);
+    const parked = s.vehicles.length - moving.length;
+    document.getElementById("rows").innerHTML = moving.map(v=>
+      `<tr><td>#${v.id}</td><td>${v.speed_kmh} km/h</td><td>${v.gap_m>0?v.gap_m.toFixed(0)+" m behind":"passed"}</td></tr>`).join("")
+      || `<tr><td colspan=3 style="color:#5c6b7a">no moving vehicle</td></tr>`;
+    document.getElementById("vnote").textContent =
+      `${s.vehicle_count} in view · ${moving.length} moving · ${parked} stationary · ${s.fps} fps`;
+  }catch(e){}
+}
+tick(); setInterval(tick,500);
+</script></body></html>

@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pathguard"
+version = "1.0.0"
+description = "Pedestrian-first road conflict detection: a walker's phone, a traffic camera, and the seconds between them."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "Team PathGuard"}]
+dependencies = [
+    "numpy>=1.24",
+    "opencv-python-headless>=4.8",
+    "onnxruntime>=1.16",
+]
+
+[project.optional-dependencies]
+fetch = ["gdown>=5.1"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+pathguard = "pathguard.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["pathguard*"]
+
+[tool.setuptools.package-data]
+pathguard = ["web/templates/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

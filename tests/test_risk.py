@@ -1,0 +1,91 @@
+"""Risk: the number the walker acts on, and the cases that must not raise it."""
+import unittest
+
+from pathguard.config import RiskConfig
+from pathguard.risk import Vehicle, assess, candidates, classify, is_escalation
+
+
+def vehicle(track_id=1, station=0.0, offset=0.0, speed_mps=10.0):
+    return Vehicle(
+        track_id=track_id,
+        station_m=station,
+        offset_m=offset,
+        speed_mps=speed_mps,
+        box=(0.0, 0.0, 10.0, 10.0),
+        seen_at=0.0,
+    )
+
+
+class ClassifyTest(unittest.TestCase):
+    def setUp(self):
+        self.cfg = RiskConfig(danger_s=3.0, warn_s=5.5, watch_s=9.0)
+
+    def test_thresholds_are_inclusive(self):
+        self.assertEqual(classify(3.0, self.cfg), "danger")
+        self.assertEqual(classify(3.01, self.cfg), "warn")
+        self.assertEqual(classify(5.5, self.cfg), "warn")
+        self.assertEqual(classify(5.51, self.cfg), "watch")
+        self.assertEqual(classify(9.0, self.cfg), "watch")
+        self.assertEqual(classify(9.01, self.cfg), "clear")
+
+
+class AssessTest(unittest.TestCase):
+    def setUp(self):
+        self.cfg = RiskConfig()
+
+    def test_nothing_in_view_is_clear(self):
+        risk = assess(100.0, [], self.cfg)
+        self.assertEqual(risk.level, "clear")
+        self.assertIsNone(risk.ttc_s)
+
+    def test_time_to_conflict_is_gap_over_speed(self):
+        risk = assess(100.0, [vehicle(station=50.0, speed_mps=10.0)], self.cfg)
+        self.assertAlmostEqual(risk.ttc_s, 5.0, places=3)
+        self.assertEqual(risk.level, "warn")
+
+    def test_the_nearest_conflict_wins(self):
+        risk = assess(
+            100.0,
+            [vehicle(1, station=90.0, speed_mps=10.0), vehicle(2, station=40.0, speed_mps=20.0)],
+            self.cfg,
+        )
+        self.assertEqual(risk.vehicle_id, 1)
+        self.assertEqual(risk.level, "danger")
+
+    def test_a_vehicle_ahead_is_not_a_threat(self):
+        self.assertEqual(assess(100.0, [vehicle(station=130.0)], self.cfg).level, "clear")
+
+    def test_a_parked_vehicle_is_not_a_threat(self):
+        self.assertEqual(assess(100.0, [vehicle(station=90.0, speed_mps=0.0)], self.cfg).level, "clear")
+
+    def test_a_vehicle_in_the_other_carriageway_is_ignored(self):
+        self.assertEqual(assess(100.0, [vehicle(station=90.0, offset=70.0)], self.cfg).level, "clear")
+
+    def test_a_vehicle_too_far_back_is_ignored(self):
+        self.assertEqual(assess(100.0, [vehicle(station=0.0, speed_mps=1.0)], self.cfg).level, "clear")
+
+    def test_a_vehicle_that_already_passed_is_ignored(self):
+        self.assertEqual(assess(100.0, [vehicle(station=100.5, speed_mps=10.0)], self.cfg).level, "clear")
+
+    def test_candidates_are_ordered_by_time(self):
+        found = candidates(
+            100.0,
+            [vehicle(1, station=20.0, speed_mps=10.0), vehicle(2, station=90.0, speed_mps=5.0)],
+            self.cfg,
+        )
+        self.assertEqual([v.track_id for _, _, v in found], [2, 1])
+
+
+class EscalationTest(unittest.TestCase):
+    def test_a_new_level_is_logged(self):
+        self.assertTrue(is_escalation("clear", "watch"))
+        self.assertTrue(is_escalation("warn", "danger"))
+
+    def test_repeats_and_recoveries_are_not(self):
+        self.assertFalse(is_escalation("warn", "warn"))
+        self.assertFalse(is_escalation("danger", "clear"))
+        self.assertFalse(is_escalation("clear", "clear"))
+
+
+if __name__ == "__main__":
+    unittest.main()

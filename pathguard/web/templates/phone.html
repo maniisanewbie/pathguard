@@ -1,0 +1,117 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PathGuard</title>
+<style>
+:root{--bg:#0b0f14;--card:#131a22;--line:#1f2a35;--text:#e8eef5;--dim:#8b9aab;
+--clear:#3ecf8e;--watch:#e3b341;--warn:#f0883e;--danger:#f85149}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:16px/1.45 ui-sans-serif,system-ui,-apple-system,sans-serif;
+display:flex;justify-content:center;padding:0}
+.app{width:100%;max-width:430px;min-height:100%;display:flex;flex-direction:column;padding:18px 16px 22px}
+.top{display:flex;align-items:center;justify-content:space-between}
+.brand{font-weight:700;letter-spacing:.22em;font-size:12px;color:var(--dim)}
+.gps{font-size:11px;color:var(--dim)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:14px}
+.hero{margin-top:16px;border-radius:20px;padding:20px 18px;border:1px solid var(--line);background:var(--card);
+transition:background .2s,border-color .2s}
+.hero .state{font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim)}
+.hero .big{font-size:44px;font-weight:800;line-height:1.05;margin-top:6px;letter-spacing:-.02em}
+.hero .sub{font-size:14px;color:var(--dim);margin-top:6px}
+.hero.danger{background:#2a0f12;border-color:#5c1d21}.hero.danger .big{color:var(--danger)}
+.hero.warn{background:#2a1a0d;border-color:#5c3a1d}.hero.warn .big{color:var(--warn)}
+.hero.watch{background:#231d0c;border-color:#4d3f14}.hero.watch .big{color:var(--watch)}
+.hero.clear .big{color:var(--clear)}
+.bar{height:8px;border-radius:99px;background:#1b2430;margin-top:14px;overflow:hidden}
+.bar i{display:block;height:100%;width:0%;background:var(--clear);transition:width .25s linear,background .2s}
+.row{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:9px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}.row span:first-child{color:var(--dim)}
+.k{font-variant-numeric:tabular-nums}
+.foot{margin-top:auto;padding-top:16px;font-size:11px;color:#5c6b7a}
+</style></head><body><div class="app">
+<div class="top"><div class="brand">PATHGUARD</div><div class="gps" id="gps">locating…</div></div>
+
+<div class="hero clear" id="hero">
+  <div class="state" id="state">Monitoring</div>
+  <div class="big" id="big">Clear</div>
+  <div class="sub" id="sub">Watching the cameras around you</div>
+  <div class="bar"><i id="bar"></i></div>
+</div>
+
+<div class="card">
+  <div class="row"><span>You are at</span><span class="k" id="where">—</span></div>
+  <div class="row"><span>Crossing ahead</span><span class="k" id="crossing">—</span></div>
+  <div class="row"><span>Camera watching you</span><span class="k" id="cam">—</span></div>
+  <div class="row"><span>Feed</span><span class="k" id="feed">—</span></div>
+  <div class="row"><span>Vehicles tracked</span><span class="k" id="veh">—</span></div>
+</div>
+
+<div class="card" id="alertsCard">
+  <div class="row"><span>Last alerts</span><span></span></div>
+  <div id="alerts" style="font-size:13px;color:var(--dim)">none yet</div>
+</div>
+
+<div class="foot">Live position, nearest traffic camera, vehicle conflict test.
+Alert sound: tap the screen once.</div>
+</div>
+<script>
+let sound=false, lastLevel="clear";
+document.body.addEventListener("click",()=>{sound=true;},{once:true});
+function beep(level){
+  if(!sound) return;
+  const ctx=window.__ctx||(window.__ctx=new (window.AudioContext||window.webkitAudioContext)());
+  const o=ctx.createOscillator(), g=ctx.createGain();
+  o.type="square"; o.frequency.value= level==="danger"?1180:880;
+  g.gain.value=0.0001; o.connect(g); g.connect(ctx.destination);
+  const t=ctx.currentTime;
+  g.gain.exponentialRampToValueAtTime(0.15,t+0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+0.5);
+  o.start(t); o.stop(t+0.55);
+}
+let lastAlert=null;
+async function tick(){
+  try{
+    const r=await fetch("/api/state",{cache:"no-store"}); const s=await r.json();
+    const w=s.walker, risk=s.risk;
+    document.getElementById("gps").textContent = w.lat.toFixed(5)+", "+w.lon.toFixed(5);
+    document.getElementById("where").textContent = w.station_m.toFixed(0)+" m along the street";
+    document.getElementById("crossing").textContent = w.distance_to_crossing_m.toFixed(0)+" m";
+    document.getElementById("cam").textContent = s.camera.name;
+    document.getElementById("feed").textContent = s.camera.source_kind === "file" ? "recorded clip" : s.camera.source_kind;
+    document.getElementById("feed").textContent = s.camera.source_kind === "file" ? "recorded clip" : s.camera.source_kind;
+    document.getElementById("veh").textContent = s.vehicles.length;
+    if(risk.level!=="clear"){ lastAlert={level:risk.level,msg:risk.message,ttc:risk.ttc_s,at:Date.now()}; }
+    // A page opened mid-alert still shows it: seed from the server's own log.
+    if(!lastAlert && s.alerts && s.alerts.length){
+      const a=s.alerts[s.alerts.length-1], t=a.t*1000;
+      if(Date.now()-t < 8000){ lastAlert={level:a.level,msg:`Vehicle ${a.vehicle} at ${a.speed_kmh} km/h`,ttc:a.ttc_s,at:t}; }
+    }
+    let level=risk.level, msg=risk.message, ttc=risk.ttc_s;
+    if(risk.level==="clear" && lastAlert && Date.now()-lastAlert.at<6000){
+      level=lastAlert.level; msg=lastAlert.msg; ttc=lastAlert.ttc;
+    }
+    const hero=document.getElementById("hero");
+    hero.className="hero "+level;
+    document.getElementById("state").textContent =
+      level==="clear"?"Monitoring":(level==="watch"?"Vehicle approaching":"Conflict predicted");
+    const big=document.getElementById("big");
+    const sub=document.getElementById("sub");
+    if(level==="clear"){ big.textContent="Clear"; sub.textContent="Watching the cameras around you"; }
+    else{
+      big.textContent = ttc!==null ? ttc.toFixed(1)+" s" : "—";
+      sub.textContent = msg + (level==="danger"?" — stop and wait":"");
+    }
+    const bar=document.getElementById("bar");
+    const pct = ttc===null?0:Math.max(0,Math.min(100,(1-ttc/9)*100));
+    bar.style.width=pct+"%";
+    bar.style.background = level==="danger"?"#f85149":level==="warn"?"#f0883e":
+                           level==="watch"?"#e3b341":"#3ecf8e";
+    if(level!==lastLevel){ beep(level); lastLevel=level; }
+    const al=document.getElementById("alerts");
+    if(s.alerts.length){ al.innerHTML=s.alerts.slice().reverse().map(a=>
+      `<div style="padding:4px 0;border-bottom:1px solid #1f2a35">
+       <b style="color:${a.level==='danger'?'#f85149':a.level==='warn'?'#f0883e':'#e3b341'}">${a.level.toUpperCase()}</b>
+       vehicle ${a.vehicle} · ${a.speed_kmh} km/h · ${a.ttc_s}s</div>`).join(""); }
+  }catch(e){}
+}
+tick(); setInterval(tick,500);
+</script></body></html>

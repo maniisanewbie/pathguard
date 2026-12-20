@@ -1,6 +1,28 @@
 {
-  "fps": 30,
-  "stride": 3,
+  "camera": {
+    "id": "CAM-1",
+    "name": "150th Ave NE at Eastgate",
+    "lat": 47.580686978680426,
+    "lon": -122.1409127574248,
+    "source": {
+      "kind": "file",
+      "path": "data/bellevue_noon.mp4",
+      "start_s": 300,
+      "target_fps": 6
+    },
+    "crop": [
+      560,
+      55,
+      430,
+      235
+    ],
+    "detect_roi": [
+      550,
+      45,
+      450,
+      255
+    ]
+  },
   "detector": {
     "model": "models/yolox.onnx",
     "input_size": 640,
@@ -8,6 +30,8 @@
     "nms_threshold": 0.45
   },
   "road": {
+    "name": "150th Ave NE, northbound",
+    "bearing_deg": 200.0,
     "points": [
       [
         905,
@@ -66,75 +90,44 @@
       234,
       239,
       244
-    ],
-    "expected_direction": 1
+    ]
   },
-  "limits": {
-    "speed_kmh": 45,
-    "tolerance_kmh": 5,
-    "wrong_way_seconds": 0.8,
-    "min_speed_kmh": 8
+  "walker": {
+    "start_m": 160.0,
+    "speed_mps": 1.35,
+    "crossing_m": 236.0,
+    "route_start_m": 30.0,
+    "route_end_m": 250.0
   },
-  "handoff": {
-    "max_age_s": 12,
-    "min_appearance": 0.55,
-    "max_station_error_m": 22
+  "risk": {
+    "danger_s": 3.0,
+    "warn_s": 5.5,
+    "watch_s": 9.0,
+    "max_gap_m": 140.0,
+    "max_offset_m": 60.0,
+    "min_speed_kmh": 7.0,
+    "min_gap_m": 2.0
   },
-  "alert": {
-    "station": 236,
-    "hold_s": 10,
-    "on_handoff": true,
-    "max_lead_s": 14,
-    "max_offset_m": 120,
-    "max_concurrent": 2,
-    "lead_band_m": 6.0
-  },
-  "cameras": [
+  "feeds": [
     {
-      "id": "CAM-1",
-      "name": "150th Ave NE - upstream",
-      "source": "data/bellevue_noon.mp4",
-      "crop": [
-        560,
-        55,
-        430,
-        235
-      ],
-      "detect_roi": [
-        550,
-        45,
-        450,
-        255
-      ],
-      "role": "upstream",
-      "publish_station": 30,
-      "publish_station_max": 160
+      "id": "tfl-jamcam",
+      "name": "TfL JamCam 00001.07450, Piccadilly Circus, London",
+      "kind": "still",
+      "url": "https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/00001.07450.jpg",
+      "poll_s": 30,
+      "live": "refreshing still image",
+      "terms": "TfL open data. TfL asks for the attribution 'Powered by TfL Open Data'.",
+      "terms_url": "https://tfl.gov.uk/info-for/open-data-users/our-open-data"
     },
     {
-      "id": "CAM-2",
-      "name": "Eastgate exit - pedestrian crossing",
-      "source": "data/bellevue_noon.mp4",
-      "crop": [
-        150,
-        330,
-        560,
-        300
-      ],
-      "detect_roi": [
-        40,
-        320,
-        680,
-        400
-      ],
-      "role": "downstream",
-      "pedestrian_zone": [
-        40,
-        560,
-        260,
-        160
-      ],
-      "alert_station": 236,
-      "match_station_min": 190
+      "id": "fin-weathercam",
+      "name": "Fintraffic weather camera C0150301, Finland",
+      "kind": "still",
+      "url": "https://weathercam.digitraffic.fi/C0150301.jpg",
+      "poll_s": 60,
+      "live": "refreshing still image",
+      "terms": "Digitraffic open data, CC BY 4.0.",
+      "terms_url": "https://www.digitraffic.fi/en/road-traffic/"
     }
   ]
 }
