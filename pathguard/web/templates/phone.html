@@ -81,8 +81,9 @@ async function tick(){
     const level=risk.level, msg=risk.message, ttc=risk.ttc_s;
     const hero=document.getElementById("hero");
     hero.className="hero "+level;
+    // The heading names the signal, so it cannot contradict the sentence below it.
     document.getElementById("state").textContent =
-      level==="clear"?"Monitoring":(level==="watch"?"Vehicle approaching":"Conflict predicted");
+      level==="clear" ? "Monitoring" : (risk.reason || "Warning").toUpperCase();
     const big=document.getElementById("big");
     const sub=document.getElementById("sub");
     if(level==="clear"){ big.textContent="Clear"; sub.textContent="Watching the cameras around you"; }
