@@ -65,6 +65,10 @@ def open_source(spec: SourceSpec, camera_id: str = "CAM-1") -> CameraSource:
         from .file import FileSource
 
         return FileSource(spec, camera_id)
+    if spec.kind == "recording":
+        from .file import RecordedSource
+
+        return RecordedSource(spec, camera_id)
     if spec.kind == "stream":
         from .stream import StreamSource
 

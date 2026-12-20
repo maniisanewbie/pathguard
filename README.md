@@ -400,6 +400,39 @@ that frame, not a guarantee about that junction: the feeds are often low
 resolution, aimed at the carriageway rather than the footway, and can go
 offline.
 
+### A recording of a live traffic camera
+
+A still cannot measure speed: one picture every 30 s is not a sequence. A
+recording of a live camera can, because it has consecutive frames. `recording`
+is a source kind for exactly that: a video file captured from a fixed public
+traffic camera, which runs through the same detector, tracker and speed
+estimate as any other video.
+
+It is never called live, and it must say what it is. The camera entry carries
+three fields, and the config refuses a recording that leaves any of them out:
+
+```json
+{
+  "id": "CAM-3",
+  "name": "Junction name",
+  "source": {"kind": "recording", "path": "data/junction_recording.mp4", "target_fps": 6},
+  "source_url": "https://the-camera-operator.example/stream/1234",
+  "place": "Where the camera is",
+  "captured_at": "2026-12-20 21:05 IST",
+  "crop": [0, 0, 1280, 720],
+  "covers_m": [0, 60],
+  "road": {"points": [[640, 0], [640, 720]], "stations": [0, 60], "bearing_deg": 0}
+}
+```
+
+The console header reads `recording of a live traffic camera · <place> ·
+captured <time> · <source URL>`, the phone says `recording of a live camera`
+and `not live, a recording`, and the frame strip is captioned `(recording)`.
+Only footage from a fixed traffic camera qualifies: no dashcam, no phone video,
+no stock clip. Speed is measured in footage time, so a slow playback does not
+change it; if the camera is not calibrated, the speed is an estimate and says
+so rather than quoting a measured number.
+
 ### What the camera is looking at, and what it is not
 
 This is a design boundary, not a limitation to be fixed later. The pin says

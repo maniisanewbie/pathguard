@@ -148,14 +148,17 @@ class LiveState:
         if self.walker.lat is not None and self.walker.lon is not None:
             for entry, distance in self.catalog.near(self.walker.lat, self.walker.lon, limit):
                 state = self.cameras.get(entry.id)
-                if state is None:
+                if entry.kind == "still":
+                    # It fetches live, but one frame every 30 s cannot measure
+                    # speed, so it is never the watching camera: that is the
+                    # useful thing to say about it, ahead of whether we adopted it.
+                    status = "still image, cannot measure speed"
+                elif state is None:
                     status = "not adopted"
                 elif not state.frames:
                     status = "unreachable"
                 elif entry.kind == "file":
                     status = "recorded fallback"
-                elif entry.kind == "still":
-                    status = "still image, live fetch"
                 else:
                     status = "live stream"
                 near.append({
@@ -166,6 +169,8 @@ class LiveState:
             "count": len(self.catalog),
             "source": self.catalog.meta.get("source", ""),
             "licence": self.catalog.meta.get("licence", ""),
+            "stream_source": self.catalog.meta.get("stream_source", ""),
+            "stream_licence": self.catalog.meta.get("stream_licence", ""),
             "watching": self.active_camera_id,
             "cameras": near,
         }
@@ -232,8 +237,15 @@ class LiveState:
                     "covers_m": [cam.covers_m[0], cam.covers_m[1]],
                     "chosen_because": self.selection,
                     "kind": cam.source.kind,
-                    "live": bool(state.frames) and state.last_frame_wall is not None
+                    # A recording is never live, however fresh its frames are:
+                    # it is a capture of a camera, and it says so everywhere.
+                    "live": (not cam.is_recording) and bool(state.frames)
+                            and state.last_frame_wall is not None
                             and (now - state.last_frame_wall) <= max(5.0, 3.0 * (cam.source.poll_s or 1.0)),
+                    "recorded": cam.is_recording,
+                    "source_url": cam.source_url,
+                    "place": cam.place,
+                    "captured_at": cam.captured_at,
                     "fetched_at": None if state.last_frame_wall is None else round(state.last_frame_wall, 1),
                     "frame_age_s": None if state.last_frame_wall is None else round(now - state.last_frame_wall, 1),
                     "uncalibrated": cam.id in self.extra,
@@ -299,7 +311,7 @@ class CameraWorker:
         # wish: a still cannot measure motion, whatever the config calls it.
         self.state = CameraState(
             camera=camera,
-            mode="measured" if self.source.kind in ("file", "stream") else "presence",
+            mode="measured" if self.source.kind in ("file", "stream", "recording") else "presence",
         )
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None

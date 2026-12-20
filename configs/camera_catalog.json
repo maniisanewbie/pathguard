@@ -430,6 +430,38 @@
    "poll_s": 0,
    "path": "data/demo_junction.mp4",
    "note": "demo camera, calibrated, runs offline"
+  },
+  {
+   "id": "atcs-bandung-buahbatu",
+   "name": "ATCS Bandung - Simpang Buahbatu",
+   "lat": -6.948012,
+   "lon": 107.633519,
+   "url": "https://atcs-dishub.bandung.go.id:1990/Buahbatu/index.m3u8",
+   "kind": "stream",
+   "poll_s": 0.0,
+   "note": "live HLS, Bandung city traffic control (Dishub Kota Bandung); verified 20 Dec 2026: playlist media sequence advanced 0 to 4 in 7 s, frames arrived through OpenCV and differed"
+  },
+  {
+   "id": "atcs-bandung-cihampelas",
+   "name": "ATCS Bandung - Simpang Cihampelas",
+   "lat": -6.900245,
+   "lon": 107.604242,
+   "url": "https://atcs-dishub.bandung.go.id:1990/CihampelasPtz/index.m3u8",
+   "kind": "stream",
+   "poll_s": 0.0,
+   "note": "live HLS, Bandung city traffic control (Dishub Kota Bandung); verified 20 Dec 2026: media sequence advanced 425 to 429 in 7 s"
+  },
+  {
+   "id": "atcs-bandung-cipaganti",
+   "name": "ATCS Bandung - Simpang Cipaganti",
+   "lat": -6.900291,
+   "lon": 107.602294,
+   "url": "https://atcs-dishub.bandung.go.id:1990/Cipaganti/index.m3u8",
+   "kind": "stream",
+   "poll_s": 0.0,
+   "note": "live HLS, Bandung city traffic control (Dishub Kota Bandung); verified 20 Dec 2026: media sequence advanced 428 to 432 in 7 s"
   }
- ]
+ ],
+ "stream_source": "Bandung city traffic control (DTCS/ATCS, Dishub Kota Bandung), public HLS streams; the index they were found through is Live-Environment-Streams, CC-BY 4.0",
+ "stream_licence": "publicly published camera streams, no key; attribution to Dishub Kota Bandung"
 }

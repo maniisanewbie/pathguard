@@ -31,3 +31,17 @@ measured run is the recorded junction the road axis was calibrated on.
 The YOLOX attribution stays in the repository because the licence requires it.
 It credits the detection model the build runs on; it says nothing about how the
 code in this repository was written.
+
+## Recorded and streamed cameras
+
+- **Bandung city traffic control (Dishub Kota Bandung)** publishes public HLS
+  streams at `atcs-dishub.bandung.go.id:1990`. Three of them are in the catalog
+  (`atcs-bandung-*`), each verified on 20 Dec 2026 by fetching the playlist
+  twice and seeing the media sequence advance, and by reading frames through
+  OpenCV. No key, no account. The index they were found through is
+  [Live-Environment-Streams](https://github.com/william-ricchiuti/Live-Environment-Streams)
+  (CC-BY 4.0); the cameras belong to the city, not to that index.
+- **A recording of a live camera** (`source.kind = "recording"`) is a capture
+  of a fixed traffic camera, and its config entry names the camera's source URL,
+  the place and the capture time. The config refuses a recording that does not.
+  It is never called live.

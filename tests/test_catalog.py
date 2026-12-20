@@ -168,6 +168,12 @@ class AdoptionTest(unittest.TestCase):
         self.assertIn("past the 2.0 km a pedestrian's pin may reach", result["reason"])
         self.assertEqual(engine.state.active_camera_id, "CAM-1")
 
+    def test_a_still_is_listed_as_unable_to_measure_speed(self):
+        engine = build([LONDON])
+        rows = engine.snapshot(now=1000.0)["catalog"]["cameras"]
+        row = [c for c in rows if c["id"] == "tfl-00001.07450"][0]
+        self.assertEqual(row["status"], "still image, cannot measure speed")
+
     def test_the_summary_carries_the_count_and_the_source(self):
         engine = build([LONDON, FAR])
         summary = engine.snapshot(now=1000.0)["catalog"]

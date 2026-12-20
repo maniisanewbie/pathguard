@@ -107,7 +107,8 @@ def annotate(
         return cv2.getTextSize(candidate, cv2.FONT_HERSHEY_SIMPLEX, 0.45, 1)[0][0] <= room
 
     caption = camera.id
-    for candidate in (f"{camera.id} {camera.name}", camera.id):
+    tag = " (recording)" if camera.is_recording else ""
+    for candidate in (f"{camera.id} {camera.name}{tag}", f"{camera.id}{tag}", camera.id):
         if fits(candidate):
             caption = candidate
             break

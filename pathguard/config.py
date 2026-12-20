@@ -46,6 +46,8 @@ class SourceSpec:
       file    a local video file, optionally starting at start_s and looping
       stream  a live video URL (MJPEG, HLS, RTSP) read frame by frame
       still   a URL that returns a single JPEG/PNG, re-fetched every poll_s
+      recording  a video file captured from a live public traffic camera; it
+                 needs a path, and the camera entry names its source and time
     """
 
     kind: str
@@ -56,9 +58,10 @@ class SourceSpec:
     poll_s: float = 2.0
 
     def __post_init__(self) -> None:
-        if self.kind not in ("file", "stream", "still"):
-            raise ConfigError(f"source kind must be file, stream or still, not '{self.kind}'")
-        if self.kind == "file" and not self.path:
+        if self.kind not in ("file", "stream", "still", "recording"):
+            raise ConfigError(
+                f"source kind must be file, stream, still or recording, not '{self.kind}'")
+        if self.kind in ("file", "recording") and not self.path:
             raise ConfigError("a file source needs a path")
         if self.kind in ("stream", "still") and not self.url:
             raise ConfigError(f"a {self.kind} source needs a url")
@@ -271,6 +274,29 @@ class CameraConfig:
     note: str = ""
     lat: Optional[float] = None      # absent when the publisher gives no coordinates
     lon: Optional[float] = None
+    # Provenance of a recording of a live camera: where it came from, which
+    # camera it is, and when it was captured. Empty for a live source.
+    source_url: str = ""
+    place: str = ""
+    captured_at: str = ""
+
+    @property
+    def is_recording(self) -> bool:
+        """True for a recording of a live camera, which is never called live."""
+        return self.source.kind == "recording"
+
+    def __post_init__(self) -> None:
+        # A recording has to name the camera it came from and when. Without
+        # that, nobody reading the console can tell what they are looking at,
+        # and a traffic-camera recording would be indistinguishable from any
+        # other footage.
+        if self.is_recording:
+            missing = [k for k in ("source_url", "place", "captured_at")
+                       if not getattr(self, k).strip()]
+            if missing:
+                raise ConfigError(
+                    f"camera {self.id}: a recording must name its {', '.join(missing)}: "
+                    f"the camera's source URL, the place, and the capture time")
 
     @property
     def has_coordinates(self) -> bool:
@@ -395,6 +421,9 @@ def _camera(raw: Dict[str, Any], where: str, root: str, default_road: Optional[R
         note=str(raw.get("note", "")),
         lat=None if raw.get("lat") is None else float(raw["lat"]),
         lon=None if raw.get("lon") is None else float(raw["lon"]),
+        source_url=str(raw.get("source_url", "")),
+        place=str(raw.get("place", "")),
+        captured_at=str(raw.get("captured_at", "")),
     )
 
 

@@ -69,3 +69,15 @@ class FileSource(CameraSource):
         if self._cap is not None:
             self._cap.release()
             self._cap = None
+
+
+class RecordedSource(FileSource):
+    """A recording of a live public traffic camera.
+
+    Same frames, same detector, same tracker as any video file - the difference
+    is what it claims. The frames are a capture of a fixed traffic camera at a
+    stated time, so the camera is named and the capture time is shown, and the
+    word live is never used for it.
+    """
+
+    kind = "recording"
