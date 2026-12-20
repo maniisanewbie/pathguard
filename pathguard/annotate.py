@@ -85,15 +85,34 @@ def annotate(
                 _label(img, "walker", (int(wx) + 15, int(wy) + 5), CYAN)
 
     # One strip along the top: what this camera is, and what it can measure.
-    strip = img.copy()
-    cv2.rectangle(strip, (0, 0), (w, 34), (14, 18, 24), -1)
-    img = cv2.addWeighted(strip, 0.85, img, 0.15, 0)
-    caption = f"{camera.id} {camera.name}  |  {mode}"
-    if camera.note:
-        caption += f"  |  {camera.note}"
-    cv2.putText(img, caption, (12, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.45, GREY, 1, cv2.LINE_AA)
+    # The strip is opaque and the mode chip has its own solid backing, so a
+    # source that burns its own title into the top of the frame (a public
+    # traffic camera usually does) cannot show through our text or sit under it.
     text = "PRESENCE ONLY - no speed" if mode == "presence" else "MEASURED - speed and time to conflict"
     colour = AMBER if mode == "presence" else GREEN
-    (tw, _), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
-    cv2.putText(img, text, (w - tw - 14, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.5, colour, 1, cv2.LINE_AA)
+    (tw, th), base = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
+    chip_w, chip_h = tw + 20, th + base + 8
+    strip_h = max(34, chip_h + 8)
+    cv2.rectangle(img, (0, 0), (w, strip_h), (14, 18, 24), -1)
+    # The chip: solid backing first, then the words on it.
+    chip_x = max(0, w - chip_w - 8)
+    cv2.rectangle(img, (chip_x, 4), (chip_x + chip_w, 4 + chip_h), (26, 32, 40), -1)
+    cv2.putText(img, text, (chip_x + 10, 4 + th + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.5, colour, 1, cv2.LINE_AA)
+    # The chip already says the mode, so the caption carries the camera. It is
+    # cut to the room left of the chip, never drawn under it: the whole name,
+    # then the id alone, then the id trimmed.
+    room = chip_x - 24
+
+    def fits(candidate: str) -> bool:
+        return cv2.getTextSize(candidate, cv2.FONT_HERSHEY_SIMPLEX, 0.45, 1)[0][0] <= room
+
+    caption = camera.id
+    for candidate in (f"{camera.id} {camera.name}", camera.id):
+        if fits(candidate):
+            caption = candidate
+            break
+    else:
+        while caption and not fits(caption):
+            caption = caption[:-1]
+    cv2.putText(img, caption, (12, 4 + th + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.45, GREY, 1, cv2.LINE_AA)
     return img
