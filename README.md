@@ -277,9 +277,24 @@ already written by then and never wait on Meta. `python -m pathguard run`
 prints one line at startup saying whether the channel is off, on, or on with no
 token.
 
-Not built yet: the other direction, asking in the chat what the page shows.
-That needs an inbound webhook, and it is the next step rather than something
-half-finished here.
+The other direction is the same channel: the walker can ask in the chat what
+the page shows, and an operator can ask what the junction is doing. Both answers
+come from the same snapshot the console and the phone page render, so a chat
+answer and the screen cannot disagree. The walker's questions are where they
+are, how far the crossing is, which camera is watching, what vehicles are near
+and the last alerts; the operator's are what the junction is doing now, which
+cameras are active, what is in view and what fired. The answering is in
+`pathguard/chat.py` and is covered by tests; a question it cannot answer gets
+the list of what it can, never a guess.
+
+The console and the phone page stay: the bot is the delivery, the page is the
+operator view and what the recorded demo shows.
+
+Still missing for the chat to be reachable: an inbound webhook. Meta must be
+able to POST a message to a public URL, and nothing here is deployed with a
+public URL that receives WhatsApp traffic, so the transport is the next step
+rather than something half-built. Nothing is enabled: `whatsapp.enabled` is
+false in the shipped config.
 
 ## 8. Demo and links
 
@@ -323,7 +338,8 @@ pathguard/
   web/             the phone page, the console, the JSON and MJPEG endpoints
 configs/urban_junction.json  camera, road calibration, walker, thresholds, feeds
 scripts/           model and footage download
-tests/             111 tests: geometry, speed, tracking, risk, config, sources, engine, notify
+tests/             128 tests: geometry, speed, tracking, risk, config, sources,
+                   engine, notify, chat
 docs/              sources.md, results.md, calibration.md, operator-guide.md,
                    deployment.md, shot-list.md, screenshots
 ```

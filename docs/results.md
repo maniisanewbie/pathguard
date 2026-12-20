@@ -22,7 +22,7 @@ thresholds are configured for an Indian urban crossing.
 | Banner hold | a raised level stays on the walker's screen for at least 3.5 s; a higher level interrupts and restarts that hold. Display only, the risk itself is unchanged |
 | Speed ceiling | a speed above twice the road's expected speed is treated as unreadable: no number, no countdown, no speeding signal |
 | Calibration | `pathguard calibrate` turns a traced axis into a config; `pathguard check` refuses a config whose numbers cannot be true |
-| Tests | 111, run with `python -m unittest discover -s tests -t .` |
+| Tests | 128, run with `python -m unittest discover -s tests -t .` |
 
 ## The signals, and how solid each one is
 
