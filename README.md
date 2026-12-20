@@ -81,23 +81,46 @@ video source -> detector (YOLOX-S, ONNX) -> per-camera tracker -> road-axis proj
 
 ## 4. Setup and run
 
+Run every command from the repository root. Tested on Python 3.10 with nothing installed
+beyond a base interpreter.
+
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
-pip install -r requirements.txt          # opencv-python-headless, numpy, onnxruntime
+pip install -r requirements.txt     # numpy, opencv-python-headless, onnxruntime, gdown
 
-python scripts/fetch_model.py            # 35 MB YOLOX-S ONNX -> models/
-python scripts/fetch_footage.py          # the footage used in the demo -> data/
-
-python -m roadsafe.cli run --config configs/demo.json --out out/demo.mp4 \
-       --start 300 --seconds 60 --fps 10
-
-python -m roadsafe.cli dashboard --config configs/demo.json   # http://127.0.0.1:8000
+python scripts/fetch_model.py       # 36 MB, YOLOX-S ONNX from OpenCV Zoo -> models/
+python scripts/fetch_footage.py     # 676 MB, one hour of city traffic camera -> data/
 ```
 
-`run` writes an annotated MP4, with the alert audio mixed in, plus `out/demo_events.json`
-holding every threat, handoff and alert with timestamps.
+`fetch_footage.py` pulls the file from the publisher's Google Drive folder (the City of
+Bellevue Traffic Video Dataset) through `gdown`, which is why `gdown` is in the requirements.
+It skips the download if `data/bellevue_noon.mp4` is already there. Budget a few minutes on a
+slow connection; nothing else in the setup needs the network after these two downloads.
 
-To build the two-minute submission video from those console frames:
+```bash
+python -m roadsafe.cli run --config configs/demo.json --out out/demo.mp4 \
+       --start 300 --seconds 60 --fps 10
+```
+
+That processes 60 seconds of footage at 10 frames per second and writes `out/demo.mp4` plus
+`out/demo_events.json` with every threat, handoff and alert. Expect roughly 4-6 minutes on one
+CPU core, well under a minute on a modern laptop. Raise `--fps` for smoother output, lower it
+for speed; detection dominates either way.
+
+Audio: if `ffmpeg` is on the PATH the alert tones are mixed into the MP4. Without it the run
+still completes and prints `audio mux failed`, leaving a silent video. `ffmpeg` is not a
+Python package and is not installed by `requirements.txt`.
+
+```bash
+python -m roadsafe.cli dashboard --config configs/demo.json   # http://127.0.0.1:8000
+python -m unittest discover -s tests                          # 15 tests, no footage needed
+```
+
+The dashboard serves the same console as a live local page; it loops the clip. The unit tests
+cover the calibration round-trip, the speed slope, tracker identity, the rules and the handoff
+matcher, and they run without the model or the footage.
+
+To rebuild the two-minute submission video from console frames:
 
 ```bash
 python -m roadsafe.cli run --config configs/demo.json --out out/seg1.mp4 \
