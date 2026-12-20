@@ -191,5 +191,9 @@
     "timeout_s": 4.0,
     "max_tokens": 120,
     "min_interval_s": 10.0
+  },
+  "location": {
+    "max_age_s": 120.0,
+    "max_offset_m": 50.0
   }
 }

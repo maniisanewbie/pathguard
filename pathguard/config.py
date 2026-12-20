@@ -232,6 +232,26 @@ class ChatConfig:
 
 
 @dataclass(frozen=True)
+class LocationConfig:
+    """How a position shared over WhatsApp is treated.
+
+    A shared pin replaces the simulated route while it is fresh. `max_age_s` is
+    how long a pin counts as the walker's position before the route takes over
+    again, and `max_offset_m` is how far off the road axis a pin may fall before
+    it is refused rather than snapped onto the corridor.
+    """
+
+    max_age_s: float = 120.0
+    max_offset_m: float = 50.0
+
+    def __post_init__(self) -> None:
+        if self.max_age_s <= 0:
+            raise ConfigError("location.max_age_s must be positive")
+        if self.max_offset_m <= 0:
+            raise ConfigError("location.max_offset_m must be positive")
+
+
+@dataclass(frozen=True)
 class CameraConfig:
     id: str
     name: str
@@ -271,6 +291,7 @@ class AppConfig:
     ui: UiConfig = UiConfig()
     whatsapp: WhatsAppConfig = WhatsAppConfig()
     chat: ChatConfig = ChatConfig()
+    location: LocationConfig = LocationConfig()
     feeds: Tuple[Dict[str, Any], ...] = ()
     path: str = ""
 
@@ -426,6 +447,12 @@ def load_config(path: str) -> AppConfig:
         min_interval_s=float(chat_raw.get("min_interval_s", 10.0)),
     )
 
+    loc_raw = raw.get("location", {}) or {}
+    location = LocationConfig(
+        max_age_s=float(loc_raw.get("max_age_s", 120.0)),
+        max_offset_m=float(loc_raw.get("max_offset_m", 50.0)),
+    )
+
     return AppConfig(
         cameras=cameras,
         detector=detector,
@@ -434,6 +461,7 @@ def load_config(path: str) -> AppConfig:
         ui=ui,
         whatsapp=whatsapp,
         chat=chat,
+        location=location,
         feeds=tuple(raw.get("feeds", ())),
         path=os.path.abspath(path),
     )

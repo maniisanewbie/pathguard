@@ -122,3 +122,26 @@ def station_to_latlon(
         METRES_PER_DEGREE_LAT * math.cos(math.radians(cam_lat))
     )
     return lat, lon
+
+
+def latlon_to_station(
+    lat: float,
+    lon: float,
+    ref_station_m: float,
+    cam_lat: float,
+    cam_lon: float,
+    bearing_deg: float,
+) -> Tuple[float, float]:
+    """Where a map point falls on the road axis: (station, distance from the axis).
+
+    The inverse of `station_to_latlon`, in the same local flat-earth frame: the
+    along-axis component gives the station, the cross-axis component is how far
+    the point is from the road. Nothing is snapped; a point far from the axis
+    comes back with a large distance and the caller decides what to say.
+    """
+    rad = math.radians(bearing_deg)
+    north = (lat - cam_lat) * METRES_PER_DEGREE_LAT
+    east = (lon - cam_lon) * METRES_PER_DEGREE_LAT * math.cos(math.radians(cam_lat))
+    along = north * math.cos(rad) + east * math.sin(rad)
+    across = -north * math.sin(rad) + east * math.cos(rad)
+    return ref_station_m + along, abs(across)

@@ -22,7 +22,7 @@ thresholds are configured for an Indian urban crossing.
 | Banner hold | a raised level stays on the walker's screen for at least 3.5 s; a higher level interrupts and restarts that hold. Display only, the risk itself is unchanged |
 | Speed ceiling | a speed above twice the road's expected speed is treated as unreadable: no number, no countdown, no speeding signal |
 | Calibration | `pathguard calibrate` turns a traced axis into a config; `pathguard check` refuses a config whose numbers cannot be true |
-| Tests | 165, run with `python -m unittest discover -s tests -t .` |
+| Tests | 179, run with `python -m unittest discover -s tests -t .` |
 
 ## The signals, and how solid each one is
 
@@ -53,10 +53,12 @@ one signal among several, not the gate.
 - **Stills.** A refreshing still image cannot produce a speed or a countdown, so
   a still camera runs in presence mode: distance and proximity only, labelled as
   such in the console, the phone and the frame itself.
-- **The walker is a route model, not a phone GPS.** The walker's position comes
-  from the configured route and walking speed, and the coordinates are stepped
-  along the road bearing. The phone page is exactly what a GPS feed would drive,
-  but in this build the GPS is simulated. This is the largest honest gap.
+- **The walker's position is a shared pin or the route, not live GPS.** A pin
+  shared over WhatsApp is projected onto the road axis and drives the walker
+  while it is fresh; when it is stale or absent the configured route and walking
+  speed drive the marker, and both pages say which is in use. Continuous
+  live-location sharing is unverified: one pin, treated as an update when it is
+  sent again, is what this build handles.
 - **Both demo cameras watch the same junction.** The corridor is two cameras over
   one stretch of road: the handover at 150 m is real and driven by the walker's
   position, but both see the same scene from different crops, so this proves the

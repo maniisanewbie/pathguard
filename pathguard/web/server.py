@@ -34,6 +34,7 @@ def serve(engine: Engine, host: str = "127.0.0.1", port: int = 8090) -> Threadin
         channel=engine.notifier,
         chat=LlmChat(engine.cfg.chat),
         state=engine.state.snapshot,   # the same call /api/state makes
+        on_location=engine.set_shared_position,
     )
 
     class Handler(BaseHTTPRequestHandler):

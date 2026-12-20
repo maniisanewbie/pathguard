@@ -302,6 +302,7 @@ def facts(snapshot: Dict[str, object], audience: str = WALKER) -> Dict[str, obje
             "station_m": walker.get("station_m"),
             "state": walker.get("state"),
             "distance_to_crossing_m": walker.get("distance_to_crossing_m"),
+            "position_source": walker.get("position_source", "simulated"),
         },
     }
     if out["audience"] == OPERATOR:

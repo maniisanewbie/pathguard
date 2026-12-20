@@ -49,6 +49,7 @@ def main() -> None:
     ap.add_argument("--url", default="http://127.0.0.1:8090")
     ap.add_argument("--verify-token", default="", help="also exercise the GET handshake")
     ap.add_argument("--ask", action="append", default=[], help="a question to send; repeatable")
+    ap.add_argument("--location", default="", help="share a pin instead: LAT,LON")
     args = ap.parse_args()
 
     if args.verify_token:
@@ -60,7 +61,30 @@ def main() -> None:
         with urllib.request.urlopen(f"{args.url}/webhook?{query}", timeout=10) as r:
             print(f"handshake: {r.status} {r.read().decode()}")
 
-    for question in args.ask or ["where am i"]:
+    if args.location:
+        lat, _, lon = args.location.partition(",")
+        body = {
+            "entry": [{"changes": [{"value": {"messages": [{
+                "from": SENDER, "id": "wamid.SIMULATED.LOC", "type": "location",
+                "location": {"latitude": float(lat), "longitude": float(lon),
+                             "name": "shared corner", "address": ""},
+            }]}}]}],
+        }
+        request = urllib.request.Request(
+            f"{args.url}/webhook",
+            data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=10) as r:
+            out = json.loads(r.read().decode() or "{}")
+        for reply in out.get("replies") or []:
+            print(f"shared:   {args.location}")
+            print(f"answered: {reply['answer']}")
+            print(f"delivered to {reply['from']}: {reply['delivered']}")
+
+    questions = args.ask or ([] if args.location else ["where am i"])
+    for question in questions:
         request = urllib.request.Request(
             f"{args.url}/webhook",
             data=json.dumps(payload(question)).encode(),

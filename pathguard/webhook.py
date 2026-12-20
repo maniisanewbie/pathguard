@@ -30,6 +30,35 @@ from .config import WhatsAppConfig
 from .notify import WhatsAppChannel
 
 
+def parse_events(payload: Dict[str, object]) -> List[Dict[str, object]]:
+    """Every inbound message as a dict: text, or a shared location."""
+    found: List[Dict[str, object]] = []
+    for entry in payload.get("entry") or []:
+        for change in entry.get("changes") or []:
+            value = change.get("value") or {}
+            for message in value.get("messages") or []:
+                sender = str(message.get("from", ""))
+                if not sender:
+                    continue
+                kind = str(message.get("type", "text"))
+                if kind == "text":
+                    body = (message.get("text") or {}).get("body") or ""
+                    if body:
+                        found.append({"from": sender, "type": "text", "text": str(body)})
+                elif kind == "location":
+                    loc = message.get("location") or {}
+                    if loc.get("latitude") is not None and loc.get("longitude") is not None:
+                        found.append({
+                            "from": sender,
+                            "type": "location",
+                            "lat": float(loc["latitude"]),
+                            "lon": float(loc["longitude"]),
+                            "name": str(loc.get("name", "") or ""),
+                            "address": str(loc.get("address", "") or ""),
+                        })
+    return found
+
+
 def parse_messages(payload: Dict[str, object]) -> List[Tuple[str, str]]:
     """(sender, text) for every text message in a Cloud API payload."""
     found: List[Tuple[str, str]] = []
@@ -66,11 +95,13 @@ class Webhook:
         chat: Optional[LlmChat] = None,
         state: Optional[callable] = None,
         secret: Optional[str] = None,
+        on_location: Optional[callable] = None,
     ) -> None:
         self.cfg = cfg
         self.channel = channel if channel is not None else WhatsAppChannel(cfg)
         self.chat = chat if chat is not None else LlmChat()
         self._state = state
+        self._on_location = on_location
         self._secret = os.environ.get(cfg.app_secret_env, "") if secret is None else secret
         self.handled = 0
         self.delivered = 0
@@ -99,15 +130,44 @@ class Webhook:
             return 200, {"status": "ignored", "reason": "not json"}   # Meta retries on 5xx
         snapshot = self._state() if callable(self._state) else {}
         replies = []
-        for sender, text in parse_messages(payload):
-            reply = self.chat.answer(text, snapshot, WALKER, sender=sender)
+        for event in parse_events(payload):
+            sender = str(event["from"])
+            if event["type"] == "location":
+                reply = self._place_location(event)
+            else:
+                reply = self.chat.answer(str(event["text"]), snapshot, WALKER, sender=sender)
             self.handled += 1
             delivered = self.channel.send_text(sender, reply)
             if delivered:
                 self.delivered += 1
             else:
                 self.last_error = self.channel.last_error or "not delivered"
-            replies.append(
-                {"from": sender, "question": text, "answer": reply, "delivered": delivered}
-            )
+            replies.append({
+                "from": sender,
+                "question": str(event.get("text") or "shared a location"),
+                "answer": reply,
+                "delivered": delivered,
+            })
         return 200, {"status": "ok", "replies": replies, "delivered": bool(replies) and self.delivered > 0}
+
+    def _place_location(self, event: Dict[str, object]) -> str:
+        """Put a shared pin on the corridor and answer with what it means."""
+        if not callable(self._on_location):
+            return ("I can read a shared location, but this build has nowhere to put it: "
+                    "no position handler is attached.")
+        result = self._on_location(
+            float(event["lat"]), float(event["lon"]),
+            name=str(event.get("name", "")), address=str(event.get("address", "")),
+        ) or {}
+        if not result.get("placed"):
+            return f"I could not use that location. {result.get('reason', 'no reason given')}."
+        snapshot = self._state() if callable(self._state) else {}
+        risk = snapshot.get("risk") or {}
+        level = str(risk.get("level", "clear")).upper()
+        sentence = str(risk.get("message") or "").strip().rstrip(".")
+        return (
+            f"You are {result['station_m']:.0f} m along the corridor, "
+            f"{result['distance_to_crossing_m']:.0f} m from the crossing. "
+            f"Risk: {level}. {sentence + '.' if sentence else ''} "
+            f"Position from the pin you shared; {result['camera']} is watching."
+        )

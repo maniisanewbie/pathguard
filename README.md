@@ -239,8 +239,14 @@ Failing, in the order that matters:
   between frames can otherwise report a number no vehicle on that road could hold.
 - **Refreshing stills cannot produce a speed.** The adapter runs; the console
   says the feed is a still.
-- **The walker's GPS is simulated** in this build. The phone page is what a real
-  fix would drive, but the position comes from the configured route.
+- **The walker's position comes from a shared WhatsApp pin, or from the simulated
+  route.** While a pin is fresh (120 s by default) the walker's station comes
+  from that pin, projected onto the calibrated road axis, and the simulated route
+  stops driving the marker; when the pin is stale or absent the route takes over.
+  The console and the phone both say which one is in use, because that is the
+  difference between a demo and a product. Continuous live-location sharing is
+  **unverified**: a single shared pin is what this build handles, and repeated
+  location messages are treated as updates if they arrive.
 - **Both demo cameras watch the same junction.** The corridor is two cameras
   over one stretch of road, and the handover between them is real, but it is the
   same scene from a second crop rather than two different places. A deployment
@@ -352,6 +358,23 @@ machine, and nothing is sent to a real number unless a token is configured.
 Nothing is enabled: `whatsapp.enabled` and `chat.enabled` are false in the
 shipped config.
 
+### A shared pin also picks the camera
+
+Each camera in the config carries its id, its coordinates, the source it reads
+and the stretch it covers. When a pin arrives, it is projected onto every
+camera's road axis: the camera whose axis the pin is nearest to takes it, as long
+as the pin is within `location.max_offset_m` of that axis and inside the stretch
+that camera covers. The engine then switches to that camera and scans it.
+
+Two things it refuses to do. It does not snap a pin that is off the corridor
+onto the nearest end - it says the pin is off the corridor, with the distance.
+And it does not quietly fall back to another camera when the nearest one has no
+usable source: it says that camera has produced no frames, and stays put.
+
+Moving between two cameras whose stretches overlap is recorded as a **handover**;
+moving to a camera in another place entirely is recorded as a **switch**. The
+console shows which, because they are not the same claim.
+
 ## 8. Demo and links
 
 - Repository: https://github.com/maniisanewbie/roadsafe
@@ -393,14 +416,15 @@ pathguard/
   cli.py           `pathguard run`, `check`, `calibrate`, `sources`
   notify.py        the WhatsApp alert channel, off unless configured
   chat.py          the bot's answers, templated and optionally model-worded
-  webhook.py       the inbound WhatsApp endpoint: handshake, signature, replies
+  webhook.py       the inbound WhatsApp endpoint: handshake, signature, replies,
+                   and shared locations placed on the corridor
   validate.py      refuses to start on a calibration that cannot be true
   calibrate.py     a traced axis and one measured length become a config
   sources/         file, stream and still cameras behind one interface
   web/             the phone page, the console, the JSON and MJPEG endpoints
 configs/urban_junction.json  camera, road calibration, walker, thresholds, feeds
 scripts/           model and footage download
-tests/             165 tests: geometry, speed, tracking, risk, config, sources,
+tests/             179 tests: geometry, speed, tracking, risk, config, sources,
                    engine, notify, chat
 docs/              sources.md, results.md, calibration.md, operator-guide.md,
                    deployment.md, shot-list.md, screenshots

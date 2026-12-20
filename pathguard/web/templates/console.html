@@ -42,6 +42,7 @@ td{padding:5px 0;border-top:1px solid var(--line)}
   <div>
     <div class="panel"><h2>WALKER</h2><div class="body">
       <div class="kv"><span>Position</span><span id="wpos">—</span></div>
+      <div class="kv"><span>Source</span><span id="wsource">—</span></div>
       <div class="kv"><span>Distance to crossing</span><span id="wcross">—</span></div>
       <div class="kv"><span>Coordinates</span><span id="wlat">—</span></div>
       <div class="kv"><span>State</span><span id="wstate">—</span></div>
@@ -112,8 +113,17 @@ async function tick(){
       `<td>${a.camera}</td><td>#${a.vehicle}</td><td>${a.reason}</td></tr>`).join("")
       || `<tr><td colspan="5" class="small">none yet</td></tr>`;
     document.getElementById("handoffs").innerHTML = s.handoffs.slice().reverse().map(h=>
-      `${new Date(h.t*1000).toLocaleTimeString()} · ${h.from} → ${h.to} at ${h.station_m} m`).join("<br>")
+      `${new Date(h.t*1000).toLocaleTimeString()} · ${h.from} → ${h.to} at ${h.station_m} m`+
+      ` · ${h.kind==="switch"?"switch, different place":"handover, overlapping stretch"}`).join("<br>")
       || "none yet";
+    const wsrc = document.getElementById("wsource");
+    if(w.position_source==="shared" && w.shared){
+      wsrc.textContent = `shared WhatsApp pin, ${w.shared.age_s}s old` + (w.shared.fresh?"":" (stale, route resumed)");
+      wsrc.style.color = w.shared.fresh ? "#3ecf8e" : "#e3b341";
+    } else {
+      wsrc.textContent = "simulated route (no fresh pin)";
+      wsrc.style.color = "#8b9aab";
+    }
     document.getElementById("camtitle").textContent =
       s.camera.id+" · "+s.camera.name+" · "+s.camera.source_kind;
     // The panel follows the walker across a handover unless the operator has

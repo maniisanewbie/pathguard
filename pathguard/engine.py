@@ -22,7 +22,7 @@ import numpy as np
 from .annotate import annotate
 from .config import AppConfig, CameraConfig
 from .detection import VEHICLE_CLASS_IDS, Detector
-from .geometry import RoadAxis, in_region, station_to_latlon
+from .geometry import RoadAxis, in_region, latlon_to_station, station_to_latlon
 from .notify import WhatsAppChannel
 from .risk import RANK, Risk, Vehicle, assess, assess_presence, is_escalation, refresh, speed_is_plausible
 from .sources import CameraSource, open_source
@@ -94,6 +94,8 @@ class LiveState:
         self.risk = Risk()
         self.display_risk_held: Optional[Risk] = None
         self.display_level = "clear"
+        self.shared: Optional[dict] = None       # the last position shared over WhatsApp
+        self.selection: str = "simulated route"  # why the active camera is the active one
         self.display_until = 0.0
         self.frame_risk: Optional[Risk] = None
         self.alert_history: List[dict] = []
@@ -114,12 +116,24 @@ class LiveState:
             return self.display_risk_held
         return self.risk
 
+    def position(self, now: Optional[float] = None) -> Tuple[str, float]:
+        """("shared" | "simulated", station in metres).
+
+        A shared pin drives the walker while it is fresh; after
+        `location.max_age_s` the simulated route takes over again, and the
+        snapshot says which one is in use.
+        """
+        now = time.time() if now is None else now
+        if self.shared and now - float(self.shared.get("t", 0.0)) <= self.cfg.location.max_age_s:
+            return "shared", float(self.shared["station_m"])
+        return "simulated", self.walker.station_m
+
     def active(self) -> CameraState:
         return self.cameras[self.active_camera_id]
 
-    def snapshot(self) -> dict:
+    def snapshot(self, now: Optional[float] = None) -> dict:
         with self.lock:
-            now = time.time()
+            now = time.time() if now is None else now
             cam = self.cfg.camera(self.active_camera_id)
             state = self.cameras[self.active_camera_id]
             if cam.has_coordinates:
@@ -147,6 +161,16 @@ class LiveState:
             return {
                 "t": round(now, 2),
                 "walker": {
+                    "position_source": self.position(now)[0],
+                    "shared": None if not self.shared else {
+                        "age_s": round(now - float(self.shared["t"]), 1),
+                        "station_m": round(float(self.shared["station_m"]), 1),
+                        "offset_m": round(float(self.shared["offset_m"]), 1),
+                        "camera": self.shared.get("camera"),
+                        "name": self.shared.get("name", ""),
+                        "address": self.shared.get("address", ""),
+                        "fresh": now - float(self.shared["t"]) <= self.cfg.location.max_age_s,
+                    },
                     "station_m": round(self.walker.station_m, 1),
                     "state": self.walker.state,
                     "lat": None if self.walker.lat is None else round(self.walker.lat, 6),
@@ -164,6 +188,7 @@ class LiveState:
                     "source_label": cam.source.label if hasattr(cam.source, "label") else cam.source.kind,
                     "note": cam.note,
                     "covers_m": [cam.covers_m[0], cam.covers_m[1]],
+                    "chosen_because": self.selection,
                     "refresh_s": state.last_refresh_s if state.mode == "presence" else None,
                 },
                 "cameras": [
@@ -433,11 +458,100 @@ class Engine:
             state.display_risk_held = None
             state.display_level = "clear"
 
+    def set_shared_position(
+        self, lat: float, lon: float, now: Optional[float] = None,
+        name: str = "", address: str = "",
+    ) -> dict:
+        """Place a shared pin on the corridor and point the engine at that camera.
+
+        The pin is projected onto every camera's road axis. The camera whose
+        axis the pin is nearest to wins, as long as the pin is within
+        `location.max_offset_m` of that axis and inside the stretch that camera
+        covers. If the winner has produced no frames, that is reported: nothing
+        falls back to another camera pretending to watch the same point.
+        """
+        now = time.time() if now is None else now
+        with self.state.lock:
+            best = None
+            for cam in self.cfg.cameras:
+                if not cam.has_coordinates:
+                    continue
+                station, offset = latlon_to_station(
+                    lat, lon, cam.covers_m[0], cam.lat, cam.lon, cam.road.bearing_deg
+                )
+                inside = cam.covers_m[0] <= station <= cam.covers_m[1]
+                if offset > self.cfg.location.max_offset_m:
+                    continue
+                score = (0 if inside else 1, offset)
+                if best is None or score < best[0]:
+                    best = (score, cam, station, offset, inside)
+            if best is None:
+                return {
+                    "placed": False,
+                    "reason": f"no camera covers that point: it is more than "
+                              f"{self.cfg.location.max_offset_m:.0f} m from every road axis here",
+                }
+            _, cam, station, offset, inside = best
+            worker = self.workers.get(cam.id)
+            if worker is None or worker.state.frames == 0:
+                return {
+                    "placed": False,
+                    "camera": cam.id,
+                    "reason": f"the nearest camera, {cam.id} {cam.name}, has no usable source: "
+                              f"it has produced no frames",
+                }
+            if not inside:
+                return {
+                    "placed": False,
+                    "camera": cam.id,
+                    "station_m": round(station, 1),
+                    "reason": f"that pin is at {station:.0f} m, outside the stretch {cam.id} watches "
+                              f"({cam.covers_m[0]:.0f}-{cam.covers_m[1]:.0f} m)",
+                }
+            previous = self.state.active_camera_id
+            if cam.id != previous:
+                old = self.cfg.camera(previous)
+                overlap = min(old.covers_m[1], cam.covers_m[1]) > max(old.covers_m[0], cam.covers_m[0])
+                self.state.handoffs.append({
+                    "t": round(now, 1),
+                    "from": previous,
+                    "to": cam.id,
+                    "station_m": round(station, 1),
+                    "kind": "handover" if overlap else "switch",
+                })
+                del self.state.handoffs[:-HANDOFF_HISTORY]
+                self.state.active_camera_id = cam.id
+            self.state.shared = {
+                "lat": lat, "lon": lon, "station_m": station, "offset_m": offset,
+                "t": now, "camera": cam.id, "name": name, "address": address,
+            }
+            self.state.selection = (
+                f"nearest to the shared pin, {offset:.0f} m from its road axis, "
+                f"covers {cam.covers_m[0]:.0f}-{cam.covers_m[1]:.0f} m"
+            )
+            self.state.walker.station_m = station
+            self.state.walker.state = "crossing" if abs(self.cfg.walker.crossing_m - station) < 12 else "walking"
+            return {
+                "placed": True,
+                "camera": cam.id,
+                "station_m": round(station, 1),
+                "offset_m": round(offset, 1),
+                "distance_to_crossing_m": round(abs(self.cfg.walker.crossing_m - station), 1),
+                "reason": self.state.selection,
+            }
+
     def score(self, dt: float, now: Optional[float] = None) -> None:
         """Advance the walker, pick the camera watching them, score the risk."""
         now = time.time() if now is None else now
         with self.state.lock:
-            self.state.walker.step(self._walker_dt(dt))
+            source, station = self.state.position(now)
+            if source == "shared":
+                self.state.walker.station_m = station
+                self.state.walker.state = (
+                    "crossing" if abs(self.cfg.walker.crossing_m - station) < 12 else "walking"
+                )
+            else:
+                self.state.walker.step(self._walker_dt(dt))
             cam = self.cfg.camera_for(self.state.walker.station_m)
             if cam.id != self.state.active_camera_id:
                 self.state.handoffs.append(
@@ -488,5 +602,5 @@ class Engine:
             self.notifier.flush()
 
     # -- what the pages and the tests read ------------------------------
-    def snapshot(self) -> dict:
-        return self.state.snapshot()
+    def snapshot(self, now: Optional[float] = None) -> dict:
+        return self.state.snapshot(now)

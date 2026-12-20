@@ -197,6 +197,7 @@ class OneSourceTest(unittest.TestCase):
             notifier=FakeChannel(ok=False),
             workers={},
             snapshot=State().snapshot,
+            set_shared_position=lambda *a, **k: {"placed": False, "reason": "not wired in this test"},
         )
         server = serve(engine, host="127.0.0.1", port=0)
         port = server.server_address[1]

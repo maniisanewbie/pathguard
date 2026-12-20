@@ -39,6 +39,7 @@ transition:background .2s,border-color .2s}
 
 <div class="card">
   <div class="row"><span>You are at</span><span class="k" id="where">—</span></div>
+  <div class="row"><span>Position</span><span class="k" id="psource">—</span></div>
   <div class="row"><span>Crossing ahead</span><span class="k" id="crossing">—</span></div>
   <div class="row"><span>Camera watching you</span><span class="k" id="cam">—</span></div>
   <div class="row"><span>Feed</span><span class="k" id="feed">—</span></div>
@@ -74,6 +75,14 @@ async function tick(){
     const w=s.walker, risk=s.risk;
     document.getElementById("gps").textContent = (w.lat===null||w.lon===null) ? "location not published" : w.lat.toFixed(5)+", "+w.lon.toFixed(5);
     document.getElementById("where").textContent = w.station_m.toFixed(0)+" m along the street";
+    const ps = document.getElementById("psource");
+    if(w.position_source==="shared" && w.shared){
+      ps.textContent = `shared location, ${w.shared.age_s}s old` + (w.shared.fresh?"":" - stale, using the route");
+      ps.style.color = w.shared.fresh ? "var(--clear)" : "var(--watch)";
+    } else {
+      ps.textContent = "simulated route";
+      ps.style.color = "var(--dim)";
+    }
     document.getElementById("crossing").textContent = w.distance_to_crossing_m.toFixed(0)+" m";
     document.getElementById("cam").textContent = s.camera.name;
     document.getElementById("feed").textContent = s.camera.source_kind === "file" ? "recorded clip" : s.camera.source_kind;
