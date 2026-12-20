@@ -57,13 +57,19 @@ def serve(engine: Engine, host: str = "127.0.0.1", port: int = 8090) -> Threadin
                 self._send(404, b"not found", "text/plain")
 
         def _stream(self) -> None:
+            query = self.path.split("?")[1] if "?" in self.path else ""
+            wanted = ""
+            for part in query.split("&"):
+                if part.startswith("cam="):
+                    wanted = part[4:]
+            camera_id = wanted if wanted in engine.workers else engine.state.active_camera_id
             self.send_response(200)
             self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
             self.end_headers()
             try:
                 while True:
                     with engine.state.lock:
-                        jpg: Optional[bytes] = engine.state.frame_jpeg
+                        jpg: Optional[bytes] = engine.workers[camera_id].state.frame_jpeg
                     if jpg:
                         self.wfile.write(
                             b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: "
@@ -83,7 +89,9 @@ def run(engine: Engine, host: str = "127.0.0.1", port: int = 8090) -> None:
     print(f"PathGuard running")
     print(f"  walker's phone   http://{host}:{port}/phone")
     print(f"  operator console http://{host}:{port}/console")
-    print(f"  camera           {engine.state.source_label}")
+    for cam in engine.cfg.cameras:
+        mode = engine.workers[cam.id].state.mode
+        print(f"  camera {cam.id:<8} {cam.name}  [{mode}]")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

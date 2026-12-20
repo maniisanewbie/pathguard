@@ -13,7 +13,12 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN pip install -r requirements.txt
 
+# The demo clip and the detector model are in the repository, so the image
+# builds with no download step and no network at run time.
 COPY . .
+
+# Fail the build, not the demo, if a config cannot be trusted.
+RUN python -m pathguard check --config configs/semi_rural_junction.json
 
 EXPOSE 8090
 

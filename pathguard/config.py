@@ -3,6 +3,12 @@
 Every tunable lives in the config file; nothing downstream hardcodes a
 threshold. This module is the only place that knows the JSON layout, so a bad
 config fails here with a message that names the field.
+
+A config describes a corridor and the cameras watching it. Each camera has its
+own image crop and its own road axis, and says which stretch of the corridor it
+covers; the walker is measured along the corridor, so handing over from one
+camera to the next is a matter of which camera covers the metre they are
+standing on.
 """
 from __future__ import annotations
 
@@ -113,8 +119,8 @@ class WalkerConfig:
 class RiskConfig:
     """When a vehicle becomes a warning and when it becomes a danger.
 
-    The levels are times-to-conflict in seconds, so they mean the same thing
-    at 30 km/h and at 80 km/h.
+    The conflict-path levels are times-to-conflict in seconds, so they mean the
+    same thing at 30 km/h and at 80 km/h.
     """
 
     danger_s: float = 3.0
@@ -124,18 +130,19 @@ class RiskConfig:
     max_offset_m: float = 60.0
     min_speed_kmh: float = 7.0
     min_gap_m: float = 2.0
-    expected_speed_kmh: float = 45.0     # the speed this road expects
+    expected_speed_kmh: float = 45.0
     speeding_watch_ratio: float = 1.2
     speeding_warn_ratio: float = 1.5
-    wrong_way_offset_m: float = 25.0     # only inside this offset is a reversal the walker's lane
+    wrong_way_offset_m: float = 25.0
     wrong_way_danger_m: float = 40.0
     drift_within_m: float = 40.0
     drift_mps: float = 0.3
     unlit_within_m: float = 40.0
-    unlit_box_brightness: float = 110.0  # a lit vehicle has a bright cluster in its box
-    night_brightness: float = 70.0       # a frame darker than this is treated as night
+    unlit_box_brightness: float = 110.0
+    night_brightness: float = 70.0
     proximity_warn_m: float = 10.0
     proximity_danger_m: float = 4.0
+    presence_watch_m: float = 40.0   # presence-only cameras: how near counts as notable
 
     def __post_init__(self) -> None:
         if not 0 < self.danger_s <= self.warn_s <= self.watch_s:
@@ -146,12 +153,7 @@ class RiskConfig:
 
 @dataclass(frozen=True)
 class UiConfig:
-    """How long an alert stays on screen after the risk itself has cleared.
-
-    A warning that flashes for 300 ms is useless to someone looking up from the
-    road, and a frame drawn at a clear instant beside a panel that says danger
-    is two verdicts in one picture. One hold, applied once, in the state.
-    """
+    """How long an alert stays on screen after the risk itself has cleared."""
 
     alert_hold_s: float = 6.0
 
@@ -166,6 +168,8 @@ class CameraConfig:
     name: str
     source: SourceSpec
     crop: Tuple[int, int, int, int]
+    road: RoadConfig
+    covers_m: Tuple[float, float] = (0.0, 1.0e9)
     detect_roi: Optional[Tuple[int, int, int, int]] = None
     mask: Tuple[Tuple[int, int, int, int], ...] = ()
     trim_bottom: int = 0
@@ -181,22 +185,65 @@ class CameraConfig:
     def roi(self) -> Tuple[int, int, int, int]:
         return self.detect_roi or self.crop
 
+    def covers(self, corridor_m: float) -> bool:
+        return self.covers_m[0] <= corridor_m < self.covers_m[1]
+
+    @property
+    def span_m(self) -> float:
+        return max(0.0, self.covers_m[1] - self.covers_m[0])
+
 
 @dataclass(frozen=True)
 class AppConfig:
-    camera: CameraConfig
+    cameras: Tuple[CameraConfig, ...]
     detector: DetectorConfig
-    road: RoadConfig
     walker: WalkerConfig
     risk: RiskConfig
     ui: UiConfig = UiConfig()
     feeds: Tuple[Dict[str, Any], ...] = ()
     path: str = ""
 
+    def __post_init__(self) -> None:
+        if not self.cameras:
+            raise ConfigError("a config needs at least one camera")
+        ids = [c.id for c in self.cameras]
+        if len(set(ids)) != len(ids):
+            raise ConfigError("camera ids must be unique")
+
     @property
     def root(self) -> str:
         """Repository root: relative paths in the config resolve from here."""
         return os.path.dirname(os.path.dirname(os.path.abspath(self.path)))
+
+    def camera_for(self, corridor_m: float) -> CameraConfig:
+        """The camera watching this metre of the corridor.
+
+        If no camera claims the metre, the nearest one takes it rather than
+        leaving the walker unwatched, which is what a gap in coverage would
+        otherwise mean.
+        """
+        for cam in self.cameras:
+            if cam.covers(corridor_m):
+                return cam
+        return min(
+            self.cameras,
+            key=lambda c: min(abs(corridor_m - c.covers_m[0]), abs(corridor_m - c.covers_m[1])),
+        )
+
+    def camera(self, camera_id: str) -> CameraConfig:
+        for cam in self.cameras:
+            if cam.id == camera_id:
+                return cam
+        raise ConfigError(f"no camera with id '{camera_id}'")
+
+
+def _road(raw: Any, where: str) -> RoadConfig:
+    return RoadConfig(
+        points=tuple((float(p[0]), float(p[1])) for p in _need(raw, "points", where)),
+        stations=tuple(float(s) for s in _need(raw, "stations", where)),
+        bearing_deg=float(raw.get("bearing_deg", 0.0)),
+        name=str(raw.get("name", "")),
+    )
 
 
 def _source(raw: Any, where: str, root: str) -> SourceSpec:
@@ -204,9 +251,8 @@ def _source(raw: Any, where: str, root: str) -> SourceSpec:
         raw = {"path": raw, "kind": "file"}
     if not isinstance(raw, dict):
         raise ConfigError(f"{where}: source must be a path or an object")
-    kind = str(_need(raw, "kind", where)).lower()
     spec = SourceSpec(
-        kind=kind,
+        kind=str(_need(raw, "kind", where)).lower(),
         path=str(raw.get("path", "")),
         url=str(raw.get("url", "")),
         start_s=float(raw.get("start_s", 0.0)),
@@ -225,6 +271,34 @@ def _source(raw: Any, where: str, root: str) -> SourceSpec:
     return spec
 
 
+def _camera(raw: Dict[str, Any], where: str, root: str, default_road: Optional[RoadConfig]) -> CameraConfig:
+    road_raw = raw.get("road")
+    road = _road(road_raw, f"{where}.road") if road_raw else default_road
+    if road is None:
+        raise ConfigError(f"{where}: no road axis, and no default road at the top level")
+    covers = raw.get("covers_m", (0.0, 1.0e9))
+    try:
+        covers = (float(covers[0]), float(covers[1]))
+    except (TypeError, ValueError, IndexError):
+        raise ConfigError(f"{where}.covers_m: expected [start_m, end_m]") from None
+    if covers[1] <= covers[0]:
+        raise ConfigError(f"{where}.covers_m: end must be beyond start")
+    return CameraConfig(
+        id=str(raw.get("id", where)),
+        name=str(_need(raw, "name", where)),
+        source=_source(_need(raw, "source", where), f"{where}.source", root),
+        crop=_region(_need(raw, "crop", where), f"{where}.crop"),
+        road=road,
+        covers_m=covers,
+        detect_roi=_region(raw["detect_roi"], f"{where}.detect_roi") if raw.get("detect_roi") else None,
+        mask=tuple(_region(m, f"{where}.mask") for m in raw.get("mask", ())),
+        trim_bottom=int(raw.get("trim_bottom", 0)),
+        note=str(raw.get("note", "")),
+        lat=None if raw.get("lat") is None else float(raw["lat"]),
+        lon=None if raw.get("lon") is None else float(raw["lon"]),
+    )
+
+
 def load_config(path: str) -> AppConfig:
     """Read a config file, validate it, and resolve its relative paths."""
     with open(path, "r", encoding="utf-8") as fh:
@@ -234,19 +308,14 @@ def load_config(path: str) -> AppConfig:
             raise ConfigError(f"{path}: not valid JSON ({exc})") from None
     root = os.path.dirname(os.path.dirname(os.path.abspath(path)))
 
-    cam_raw = _need(raw, "camera", path)
-    source = _source(_need(cam_raw, "source", "camera"), "camera.source", root)
-    camera = CameraConfig(
-        id=str(cam_raw.get("id", "CAM-1")),
-        name=str(_need(cam_raw, "name", "camera")),
-        source=source,
-        crop=_region(_need(cam_raw, "crop", "camera"), "camera.crop"),
-        detect_roi=_region(cam_raw["detect_roi"], "camera.detect_roi") if cam_raw.get("detect_roi") else None,
-        mask=tuple(_region(m, "camera.mask") for m in cam_raw.get("mask", ())),
-        trim_bottom=int(cam_raw.get("trim_bottom", 0)),
-        note=str(cam_raw.get("note", "")),
-        lat=None if cam_raw.get("lat") is None else float(cam_raw["lat"]),
-        lon=None if cam_raw.get("lon") is None else float(cam_raw["lon"]),
+    default_road = _road(raw["road"], "road") if raw.get("road") else None
+    cams_raw = raw.get("cameras")
+    if cams_raw is None and raw.get("camera"):
+        cams_raw = [raw["camera"]]          # a single-camera config still works
+    if not cams_raw:
+        raise ConfigError(f"{path}: needs a 'cameras' list")
+    cameras = tuple(
+        _camera(cam, f"cameras[{i}]", root, default_road) for i, cam in enumerate(cams_raw)
     )
 
     det_raw = raw.get("detector", {})
@@ -260,22 +329,13 @@ def load_config(path: str) -> AppConfig:
         nms_threshold=float(det_raw.get("nms_threshold", 0.45)),
     )
 
-    road_raw = _need(raw, "road", path)
-    road = RoadConfig(
-        points=tuple((float(p[0]), float(p[1])) for p in _need(road_raw, "points", "road")),
-        stations=tuple(float(s) for s in _need(road_raw, "stations", "road")),
-        bearing_deg=float(road_raw.get("bearing_deg", 0.0)),
-        name=str(road_raw.get("name", "")),
-    )
-
     walker = WalkerConfig(**{k: float(v) for k, v in raw.get("walker", {}).items()})
     risk = RiskConfig(**{k: float(v) for k, v in raw.get("risk", {}).items()})
     ui = UiConfig(**{k: float(v) for k, v in raw.get("ui", {}).items()})
 
     return AppConfig(
-        camera=camera,
+        cameras=cameras,
         detector=detector,
-        road=road,
         walker=walker,
         risk=risk,
         ui=ui,

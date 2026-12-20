@@ -42,6 +42,7 @@ transition:background .2s,border-color .2s}
   <div class="row"><span>Crossing ahead</span><span class="k" id="crossing">—</span></div>
   <div class="row"><span>Camera watching you</span><span class="k" id="cam">—</span></div>
   <div class="row"><span>Feed</span><span class="k" id="feed">—</span></div>
+      <div class="row"><span>This camera</span><span class="k" id="mode">—</span></div>
   <div class="row"><span>Vehicles tracked</span><span class="k" id="veh">—</span></div>
 </div>
 
@@ -76,9 +77,12 @@ async function tick(){
     document.getElementById("crossing").textContent = w.distance_to_crossing_m.toFixed(0)+" m";
     document.getElementById("cam").textContent = s.camera.name;
     document.getElementById("feed").textContent = s.camera.source_kind === "file" ? "recorded clip" : s.camera.source_kind;
+    document.getElementById("mode").textContent = s.risk.mode === "presence" ? "presence only, no speed" : "measured";
     document.getElementById("feed").textContent = s.camera.source_kind === "file" ? "recorded clip" : s.camera.source_kind;
+    document.getElementById("mode").textContent = s.risk.mode === "presence" ? "presence only, no speed" : "measured";
     document.getElementById("veh").textContent = s.vehicles.length;
     const level=risk.level, msg=risk.message, ttc=risk.ttc_s;
+    const presence = risk.mode === "presence";
     const hero=document.getElementById("hero");
     hero.className="hero "+level;
     // The heading names the signal, so it cannot contradict the sentence below it.
@@ -87,6 +91,11 @@ async function tick(){
     const big=document.getElementById("big");
     const sub=document.getElementById("sub");
     if(level==="clear"){ big.textContent="Clear"; sub.textContent="Watching the cameras around you"; }
+    else if(presence){
+      // A still cannot measure a speed, so it does not get to show seconds.
+      big.textContent = risk.gap_m===null ? "—" : Math.abs(risk.gap_m).toFixed(0)+" m";
+      sub.textContent = msg + (level==="danger"?" — stop and wait":"");
+    }
     else{
       big.textContent = ttc!==null ? ttc.toFixed(1)+" s" : "—";
       sub.textContent = msg + (level==="danger"?" — stop and wait":"");

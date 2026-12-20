@@ -36,13 +36,13 @@ class ConfigTest(unittest.TestCase):
 
     def test_paths_resolve_from_repository_root(self):
         cfg = load_config(write_config(self.tmp))
-        self.assertEqual(cfg.camera.source.path, os.path.join(self.tmp, "data", "clip.mp4"))
+        self.assertEqual(cfg.cameras[0].source.path, os.path.join(self.tmp, "data", "clip.mp4"))
         self.assertEqual(cfg.detector.model, os.path.join(self.tmp, "models", "yolox.onnx"))
 
     def test_defaults_are_filled(self):
         cfg = load_config(write_config(self.tmp))
-        self.assertEqual(cfg.camera.id, "CAM-1")
-        self.assertEqual(cfg.camera.roi, cfg.camera.crop)
+        self.assertEqual(cfg.cameras[0].id, "CAM-1")
+        self.assertEqual(cfg.cameras[0].roi, cfg.cameras[0].crop)
         self.assertAlmostEqual(cfg.walker.speed_mps, 1.35)
 
     def test_missing_camera_is_an_error(self):
@@ -85,17 +85,54 @@ class ConfigTest(unittest.TestCase):
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(raw, fh)
         cfg = load_config(path)
-        self.assertFalse(cfg.camera.has_coordinates)
-        self.assertIsNone(cfg.camera.lat)
+        self.assertFalse(cfg.cameras[0].has_coordinates)
+        self.assertIsNone(cfg.cameras[0].lat)
 
     def test_a_camera_with_coordinates_has_them(self):
-        self.assertTrue(load_config(write_config(self.tmp)).camera.has_coordinates)
+        self.assertTrue(load_config(write_config(self.tmp)).cameras[0].has_coordinates)
+
+    def test_two_cameras_and_the_one_watching_a_metre(self):
+        path = write_config(self.tmp)
+        with open(path, encoding="utf-8") as fh:
+            raw = json.load(fh)
+        raw["cameras"] = [
+            dict(raw["camera"], id="CAM-1", covers_m=[0, 150]),
+            dict(raw["camera"], id="CAM-2", covers_m=[150, 260]),
+        ]
+        del raw["camera"]
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(raw, fh)
+        cfg = load_config(path)
+        self.assertEqual([c.id for c in cfg.cameras], ["CAM-1", "CAM-2"])
+        self.assertEqual(cfg.camera_for(20).id, "CAM-1")
+        self.assertEqual(cfg.camera_for(200).id, "CAM-2")
+
+    def test_duplicate_camera_ids_are_refused(self):
+        path = write_config(self.tmp)
+        with open(path, encoding="utf-8") as fh:
+            raw = json.load(fh)
+        raw["cameras"] = [dict(raw["camera"], id="CAM-1"), dict(raw["camera"], id="CAM-1")]
+        del raw["camera"]
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(raw, fh)
+        with self.assertRaises(ConfigError):
+            load_config(path)
+
+    def test_covers_must_run_forwards(self):
+        path = write_config(self.tmp)
+        with open(path, encoding="utf-8") as fh:
+            raw = json.load(fh)
+        raw["camera"]["covers_m"] = [100, 50]
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(raw, fh)
+        with self.assertRaises(ConfigError):
+            load_config(path)
 
     def test_demo_config_loads(self):
         cfg = load_config("configs/semi_rural_junction.json")
-        self.assertEqual(cfg.camera.source.kind, "file")
-        self.assertTrue(os.path.isabs(cfg.camera.source.path))
-        self.assertGreater(len(cfg.road.stations), 2)
+        self.assertEqual(cfg.cameras[0].source.kind, "file")
+        self.assertTrue(os.path.isabs(cfg.cameras[0].source.path))
+        self.assertGreater(len(cfg.cameras[0].road.stations), 2)
 
 
 if __name__ == "__main__":

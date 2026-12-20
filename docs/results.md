@@ -14,7 +14,10 @@ crossings where people walk.
 | Warning lead time | 3.0-4.1 s between the alert on the phone and the vehicle reaching the walker |
 | Escalation | clear -> watch -> warn -> danger, logged once per level change, never logged on recovery |
 | One verdict per moment | the frame, the phone and the console all read the same held risk and the same rounded number |
-| Tests | 71, run with `python -m unittest discover -s tests -t .` |
+| Multi-camera | two cameras configured over the junction, the walker matched to the one covering their metre, handover recorded at 150 m |
+| Presence mode | a still camera reports distance only, with no speed and no countdown, and both pages say so |
+| Calibration | `pathguard calibrate` turns a traced axis into a config; `pathguard check` refuses a config whose numbers cannot be true |
+| Tests | 92, run with `python -m unittest discover -s tests -t .` |
 
 ## The signals, and how solid each one is
 
@@ -42,14 +45,17 @@ one signal among several, not the gate.
 - **Vehicles far from the calibrated lanes.** The road axis is calibrated on the
   through lanes. A vehicle 60 m to the side of the axis is rejected rather than
   scored, because its speed error grows with distance from the axis.
-- **Stills.** A refreshing still image cannot produce a speed. The adapter runs,
-  and the console says the feed is a still.
+- **Stills.** A refreshing still image cannot produce a speed or a countdown, so
+  a still camera runs in presence mode: distance and proximity only, labelled as
+  such in the console, the phone and the frame itself.
 - **The walker is a route model, not a phone GPS.** The walker's position comes
   from the configured route and walking speed, and the coordinates are stepped
   along the road bearing. The phone page is exactly what a GPS feed would drive,
   but in this build the GPS is simulated. This is the largest honest gap.
-- **One camera.** The demo watches one camera. Cross-camera handoff is not part
-  of this loop.
+- **One camera at a time.** Several cameras run and the handover is real, but the
+  walker is only ever covered by one camera at once. A camera that has not yet
+  seen the vehicle cannot warn about it, so the first camera to see the threat
+  matters more than the last.
 
 ## Why a junction is the right place for this
 

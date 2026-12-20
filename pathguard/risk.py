@@ -195,6 +195,48 @@ def assess(
     )
 
 
+def assess_presence(
+    walker_station_m: float, vehicles: Iterable[Vehicle], cfg: RiskConfig
+) -> Risk:
+    """Score a camera that cannot measure motion.
+
+    A refreshing still gives one frame per refresh. Between frames there is no
+    motion to measure, so there is no speed, no time-to-conflict and no speeding
+    or wrong-way signal. What is left is honest: a vehicle is there, and here is
+    how far away it is.
+    """
+    best = None
+    for v in vehicles:
+        gap = _near(walker_station_m, v, cfg)
+        if gap is None:
+            continue
+        distance = abs(gap)
+        if distance <= cfg.proximity_danger_m:
+            signal = Signal("close to you", "danger", f"{distance:.0f} m away", v.track_id)
+        elif distance <= cfg.proximity_warn_m:
+            signal = Signal("close to you", "warn", f"{distance:.0f} m away", v.track_id)
+        elif distance <= cfg.presence_watch_m:
+            signal = Signal("vehicle near you", "watch", f"{distance:.0f} m away", v.track_id)
+        else:
+            continue
+        if best is None or RANK[signal.level] > RANK[best[0].level] or (
+            RANK[signal.level] == RANK[best[0].level] and distance < abs(best[2])
+        ):
+            best = (signal, v, gap)
+    if best is None:
+        return Risk(message="No vehicle in your stretch")
+    signal, v, gap = best
+    return Risk(
+        level=signal.level,
+        ttc_s=None,
+        gap_m=round(gap, GAP_PLACES),
+        vehicle_id=v.track_id,
+        speed_kmh=None,
+        message=f"Vehicle {v.track_id} about {abs(gap):.0f} m away - presence only, no speed",
+        signals=(signal,),
+    )
+
+
 def refresh(risk: Risk, walker_station_m: float, vehicles: Iterable[Vehicle], night: bool = False) -> Risk:
     """Re-read a held alert against the vehicles of this instant.
 

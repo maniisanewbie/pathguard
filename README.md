@@ -41,10 +41,12 @@ uses the cameras that exist where people actually cross.
 
 One loop, four steps:
 
-1. **Where is the walker?** Position along the road, in metres, from a route
+1. **Where is the walker?** Position along the corridor, in metres, from a route
    model (a phone GPS fix in the field).
-2. **Which camera is watching them?** The camera whose stretch of road contains
-   the walker's position, with its own surveyed road geometry.
+2. **Which camera is watching them?** The camera whose stretch of the corridor
+   contains the walker's position, with its own surveyed road geometry. When they
+   walk out of one camera's stretch and into the next, the handover is recorded
+   and the next camera takes over - it has been watching all along.
 3. **What is coming?** Vehicles in that camera's view are tracked, projected onto
    the road axis, and measured in metres and metres per second.
 4. **How dangerous is what is coming?** Several signals, each of which can raise
@@ -154,8 +156,14 @@ work; neither is needed to run the demo.
 Check that the configured live feeds load:
 
 ```bash
-python -m pathguard sources --config configs/semi_rural_junction.json
-python -m pathguard sources --target https://example.org/camera.mjpg
+python -m pathguard check --config configs/semi_rural_junction.json
+```
+
+Add a junction, from a clip and a traced road axis:
+
+```bash
+python -m pathguard calibrate --clip new.mp4 --frame-out frame.png
+python -m pathguard calibrate --clip new.mp4 --points points.json --id CAM-3 --name "New chowk"
 ```
 
 Run the tests:
@@ -214,6 +222,8 @@ Full detail: [`docs/results.md`](docs/results.md).
 ## 7. Demo and links
 
 - Repository: https://github.com/maniisanewbie/roadsafe
+- Operator guide: [`docs/operator-guide.md`](docs/operator-guide.md)
+- Deployment: [`docs/deployment.md`](docs/deployment.md)
 - Screenshots: [`docs/img/phone.png`](docs/img/phone.png),
   [`docs/img/console.png`](docs/img/console.png)
 - Recorded walkthrough: recorded from this build on request, not yet published.
@@ -238,13 +248,16 @@ pathguard/
   risk.py          seconds to conflict, and the levels
   engine.py        the loop: frames in, state out
   annotate.py      what the console draws on the frame
-  cli.py           `pathguard run`, `pathguard sources`
+  cli.py           `pathguard run`, `check`, `calibrate`, `sources`
+  validate.py      refuses to start on a calibration that cannot be true
+  calibrate.py     a traced axis and one measured length become a config
   sources/         file, stream and still cameras behind one interface
   web/             the phone page, the console, the JSON and MJPEG endpoints
 configs/semi_rural_junction.json  camera, road calibration, walker, thresholds, feeds
 scripts/           model and footage download
 tests/             71 tests: geometry, speed, tracking, risk, config, sources, engine
-docs/              sources.md, results.md, screenshots
+docs/              sources.md, results.md, calibration.md, operator-guide.md,
+                   deployment.md, shot-list.md, screenshots
 ```
 
 Nothing in `pathguard/` reads the clock, the disk or the network except

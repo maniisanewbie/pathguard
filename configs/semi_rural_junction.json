@@ -1,31 +1,4 @@
 {
-  "camera": {
-    "id": "CAM-1",
-    "name": "Signalised junction, 150th Ave NE at Eastgate",
-    "lat": 47.580686978680426,
-    "lon": -122.1409127574248,
-    "source": {
-      "kind": "file",
-      "path": "data/demo_junction.mp4",
-      "start_s": 0,
-      "target_fps": 6
-    },
-    "crop": [
-      560,
-      55,
-      430,
-      235
-    ],
-    "detect_roi": [
-      550,
-      45,
-      450,
-      255
-    ],
-    "mask": [],
-    "note": "recorded 11 Sep 2017",
-    "trim_bottom": 34
-  },
   "detector": {
     "model": "models/yolox.onnx",
     "input_size": 640,
@@ -95,8 +68,70 @@
       244
     ]
   },
+  "cameras": [
+    {
+      "id": "CAM-1",
+      "name": "Junction, upstream approach",
+      "lat": 47.580686978680426,
+      "lon": -122.1409127574248,
+      "source": {
+        "kind": "file",
+        "path": "data/demo_junction.mp4",
+        "start_s": 0,
+        "target_fps": 6
+      },
+      "crop": [
+        560,
+        55,
+        430,
+        235
+      ],
+      "detect_roi": [
+        550,
+        45,
+        450,
+        255
+      ],
+      "covers_m": [
+        0,
+        150
+      ],
+      "note": "recorded 11 Sep 2017",
+      "trim_bottom": 34
+    },
+    {
+      "id": "CAM-2",
+      "name": "Junction, crossing side",
+      "lat": 47.580686978680426,
+      "lon": -122.1409127574248,
+      "source": {
+        "kind": "file",
+        "path": "data/demo_junction.mp4",
+        "start_s": 0,
+        "target_fps": 6
+      },
+      "crop": [
+        150,
+        230,
+        650,
+        330
+      ],
+      "detect_roi": [
+        140,
+        220,
+        700,
+        370
+      ],
+      "covers_m": [
+        150,
+        260
+      ],
+      "note": "recorded 11 Sep 2017",
+      "trim_bottom": 34
+    }
+  ],
   "walker": {
-    "start_m": 160.0,
+    "start_m": 120.0,
     "speed_mps": 1.35,
     "crossing_m": 236.0,
     "route_start_m": 30.0,
@@ -109,7 +144,14 @@
     "max_gap_m": 140.0,
     "max_offset_m": 60.0,
     "min_speed_kmh": 7.0,
-    "min_gap_m": 2.0
+    "min_gap_m": 2.0,
+    "expected_speed_kmh": 45.0,
+    "proximity_warn_m": 10.0,
+    "proximity_danger_m": 4.0,
+    "presence_watch_m": 40.0
+  },
+  "ui": {
+    "alert_hold_s": 6.0
   },
   "feeds": [
     {
@@ -120,7 +162,7 @@
       "poll_s": 30,
       "live": "refreshing still image",
       "terms": "TfL open data. TfL asks for the attribution 'Powered by TfL Open Data'.",
-      "terms_url": "https://tfl.gov.uk/info-for/open-data-users/our-open-data"
+      "terms_url": "https://tfl.gov.uk/info-for-open-data-users/our-open-data"
     },
     {
       "id": "fin-weathercam",
@@ -129,11 +171,8 @@
       "url": "https://weathercam.digitraffic.fi/C0150301.jpg",
       "poll_s": 60,
       "live": "refreshing still image",
-      "terms": "Digitraffic open data, CC BY 4.0.",
+      "terms": "Digitraffic open data, CC BY 4.0. Publishes stills only.",
       "terms_url": "https://www.digitraffic.fi/en/road-traffic/"
     }
-  ],
-  "ui": {
-    "alert_hold_s": 6.0
-  }
+  ]
 }
