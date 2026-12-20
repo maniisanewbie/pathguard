@@ -226,7 +226,7 @@ pathguard/
   web/             the phone page, the console, the JSON and MJPEG endpoints
 configs/semi_rural_junction.json  camera, road calibration, walker, thresholds, feeds
 scripts/           model and footage download
-tests/             62 tests: geometry, speed, tracking, risk, config, sources, engine
+tests/             71 tests: geometry, speed, tracking, risk, config, sources, engine
 docs/              sources.md, results.md, screenshots
 ```
 
