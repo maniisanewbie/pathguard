@@ -19,7 +19,7 @@ import numpy as np
 from ..config import SourceSpec
 from . import CameraSource, Frame
 
-USER_AGENT = "PathGuard/1.0 (pedestrian conflict detection; contact: team)"
+USER_AGENT = "AlertWay/1.0 (pedestrian conflict detection; contact: team)"
 
 
 def fetch_image(url: str, timeout_s: float = 10.0) -> bytes:

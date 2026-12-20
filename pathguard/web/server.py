@@ -225,7 +225,7 @@ def run(engine: Engine, host: str = "127.0.0.1", port: int = 8090) -> None:
     """Serve until interrupted, with the engine running alongside."""
     engine.start()
     server = serve(engine, host, port)
-    print(f"PathGuard running")
+    print(f"AlertWay running")
     print(f"  walker's phone   http://{host}:{port}/phone")
     print(f"  operator console http://{host}:{port}/console")
     for cam in engine.cfg.cameras:

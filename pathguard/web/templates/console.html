@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>PathGuard console</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>AlertWay console</title>
 <style>
 :root{--bg:#0b0f14;--card:#131a22;--line:#1f2a35;--text:#e8eef5;--dim:#8b9aab;
 --clear:#3ecf8e;--watch:#e3b341;--warn:#f0883e;--danger:#f85149}
@@ -29,7 +29,7 @@ th{text-align:left;color:var(--dim);font-weight:500;font-size:11px;letter-spacin
 td{padding:5px 0;border-top:1px solid var(--line)}
 .small{font-size:12px;color:var(--dim)}
 </style></head><body>
-<header><h1>PATHGUARD · CONSOLE</h1><span class="tag">pedestrian protection at an urban junction</span></header>
+<header><h1>ALERTWAY · CONSOLE</h1><span class="tag">pedestrian protection at an urban junction</span></header>
 <div class="tabs" id="tabs"></div>
 <div class="grid">
   <div>
@@ -107,7 +107,9 @@ async function tick(){
       `<td>${v.offset_m===undefined?"—":v.offset_m.toFixed(0)+" m"}</td></tr>`).join("")
       || `<tr><td colspan=4 class="small">${s.risk.mode==="presence" && s.camera.kind==="still"
             ? "no tracked vehicle: a still camera counts tracks across frames, and at this refresh rate a track rarely survives one - the frame itself may still show traffic"
-            : "no vehicle in view"}</td></tr>`;
+            : (s.vehicles.length ? "no vehicle moving right now: "
+                + s.vehicles.map(v=>"#"+v.id).join(", ") + " tracked but stopped or not yet measured"
+                : "no vehicle in view")}</td></tr>`;
     let note = `${s.vehicle_count} in view · ${moving.length} moving · ${s.fps} fps`;
     if(s.risk.mode==="presence" && s.camera.refresh_s) note += ` · refresh ${s.camera.refresh_s}s`;
     if(s.risk.vehicle_id!==null && !s.vehicles.some(v=>v.id===s.risk.vehicle_id)) note += ` · alert vehicle #${s.risk.vehicle_id} no longer in view`;

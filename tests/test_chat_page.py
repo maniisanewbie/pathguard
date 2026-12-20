@@ -319,5 +319,29 @@ class VehicleTypeTest(unittest.TestCase):
         self.assertIn("v.type", page)
 
 
+class NameTest(unittest.TestCase):
+    """The product is called AlertWay on every page a person sees."""
+
+    def pages(self):
+        import pathlib
+        root = pathlib.Path("pathguard/web/templates")
+        return {p.name: p.read_text() for p in root.glob("*.html")}
+
+    def test_every_page_carries_the_name(self):
+        for name, page in self.pages().items():
+            self.assertIn("AlertWay", page, name)
+            self.assertIn("ALERTWAY", page, name)
+
+    def test_the_old_name_is_gone_from_the_pages(self):
+        for name, page in self.pages().items():
+            self.assertNotIn("PathGuard", page, name)
+            self.assertNotIn("PATHGUARD", page, name)
+
+    def test_the_alert_message_leads_with_the_name(self):
+        from pathguard.notify import message_text
+        text = message_text({"level": "warn", "message": "Vehicle 23 at 32 km/h, 6 m away"})
+        self.assertTrue(text.startswith("AlertWay WARN:"), text)
+
+
 if __name__ == "__main__":
     unittest.main()

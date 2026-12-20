@@ -40,7 +40,7 @@ def message_text(alert: Dict[str, object]) -> str:
         sentence = "Vehicle {v} - {why}".format(
             v=alert.get("vehicle", "unknown"), why=alert.get("reason", "no reason recorded")
         )
-    return f"PathGuard {level}: {sentence}"
+    return f"AlertWay {level}: {sentence}"
 
 
 def post_json(url: str, token: str, payload: Dict[str, object], timeout_s: float) -> Dict[str, object]:
