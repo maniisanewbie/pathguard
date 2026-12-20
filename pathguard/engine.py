@@ -33,6 +33,7 @@ from .tracking import Tracker
 
 STALE_AFTER_S = 2.0
 ALERT_HISTORY = 20
+MEASURABLE_KINDS = ("stream",)     # kinds that give consecutive frames
 HANDOFF_HISTORY = 20
 SCORE_HZ = 10.0
 
@@ -262,6 +263,7 @@ class LiveState:
                     "message": shown.message,
                     "reason": shown.reason,
                     "signals": [sig.name for sig in shown.signals],
+                    "limit_kmh": shown.limit_kmh,
                     "live_level": self.risk.level,
                     "age_s": round(now - self.updated_at, 1),
                 },
@@ -579,17 +581,40 @@ class Engine:
                                       f"{distance / 1000:.1f} km away, past the "
                                       f"{limit / 1000:.1f} km a pedestrian's pin may reach",
                         }
+                    selection = (
+                        f"nearest public camera in the catalog, {distance:.0f} m from the shared pin; "
+                        f"it covers the road there, not the person, and it is uncalibrated: "
+                        f"speeds are estimates, no metres on our corridor"
+                    )
+                    if entry.kind not in MEASURABLE_KINDS:
+                        # A still cannot measure speed: one picture every poll is
+                        # not a sequence, so there is no motion to track. It is
+                        # never the watching camera, and the answer says why.
+                        cannot = (f"{entry.id} {entry.name} cannot measure speed: it publishes a "
+                                  f"single still every {entry.poll_s:.0f} s, so there are no "
+                                  f"consecutive frames to track")
+                        alt = self.catalog.nearest(lat, lon, kinds=MEASURABLE_KINDS)
+                        if alt is None or alt[1] > limit:
+                            name_alt = (f"the nearest camera that can measure speed is "
+                                        f"{alt[0].id} {alt[0].name}, {alt[1] / 1000:.1f} km away, "
+                                        f"too far to use" if alt is not None else
+                                        f"no camera in the catalog can measure speed")
+                            return {"placed": False, "nearest_camera": entry.id,
+                                    "reason": f"{cannot}, and {name_alt}"}
+                        entry, distance = alt
+                        selection = (
+                            f"{cannot}; using the nearest camera that can measure, "
+                            f"{distance:.0f} m from the shared pin; "
+                            f"it covers the road there, not the person, and it is uncalibrated: "
+                            f"speeds are estimates, no metres on our corridor"
+                        )
                     state = self.adopt(entry)
                     if state is None:
                         return {"placed": False,
                                 "reason": f"the nearest catalog camera, {entry.id} {entry.name}, "
                                           f"is not a source this build can scan"}
                     self.state.active_camera_id = entry.id
-                    self.state.selection = (
-                        f"nearest public camera in the catalog, {distance:.0f} m from the shared pin; "
-                        f"it covers the road there, not the person, and it is uncalibrated: "
-                        f"no metres and no countdown"
-                    )
+                    self.state.selection = selection
                     self.state.shared = {"lat": lat, "lon": lon,
                                          "station_m": self.state.walker.station_m,
                                          "offset_m": 0.0, "t": now, "camera": entry.id,
@@ -710,7 +735,8 @@ class Engine:
                         "vehicle": risk.vehicle_id,
                         "speed_kmh": None if (risk.speed_kmh is None or not worker.measured) else round(risk.speed_kmh),
                         "reason": risk.reason,
-                        "signals": [s.name for s in risk.signals],
+                                "signals": [s.name for s in risk.signals],
+                        "limit_kmh": risk.limit_kmh,
                         "message": risk.message,
                 }
                 self.state.alert_history.append(raised)

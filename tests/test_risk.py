@@ -138,6 +138,18 @@ class SignalTest(unittest.TestCase):
         risk = assess(100.0, [vehicle(station=125.0, speed_mps=70 / 3.6)], self.cfg)
         self.assertIn("speeding", risk.message)
 
+    def test_the_alert_leads_with_the_vehicle_its_speed_and_the_limit(self):
+        # The product is the speeding vehicle: which one, how fast, in what
+        # limit, and how far from the person.
+        risk = assess(100.0, [vehicle(station=125.0, speed_mps=70 / 3.6)], self.cfg)
+        limit = f"{self.cfg.expected_speed_kmh:.0f} km/h zone"
+        self.assertIn(f"Vehicle ", risk.message)
+        self.assertIn("at 70 km/h", risk.message)
+        self.assertIn(limit, risk.message)
+        self.assertIn("25 m away", risk.message)
+        self.assertLess(risk.message.index("70 km/h"), risk.message.index("m away"))
+        self.assertEqual(risk.limit_kmh, round(self.cfg.expected_speed_kmh))
+
 
 class RefreshTest(unittest.TestCase):
     def test_the_numbers_follow_the_vehicle_in_view(self):

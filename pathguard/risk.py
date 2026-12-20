@@ -58,6 +58,7 @@ class Risk:
     speed_kmh: Optional[float] = None
     message: str = "No vehicle near you"
     signals: Tuple[Signal, ...] = ()
+    limit_kmh: Optional[float] = None
 
     @property
     def actionable(self) -> bool:
@@ -194,6 +195,16 @@ def _describe(v: Vehicle, gap: float, signal: Signal, cfg: Optional[RiskConfig])
     speed = f"{abs(v.speed_kmh):.0f} km/h{direction}"
     if tail and tail.strip(" ()") in speed:
         tail = ""       # the sentence already says it; do not say it twice
+    if cfg is not None and cfg.expected_speed_kmh > 0:
+        # The alert is the vehicle: which one, how fast, against what limit, and
+        # how far it is from the person. The signal that raised it follows.
+        if signal.name == "speeding":
+            tail = ""       # the sentence already gives the speed and the zone
+        return (
+            f"Vehicle {v.track_id} at {speed} in a {cfg.expected_speed_kmh:.0f} km/h zone, "
+            f"{away} - {signal.name}{tail}",
+            round(v.speed_kmh),
+        )
     return (
         f"Vehicle {v.track_id} at {speed}, {away} - {signal.name}{tail}",
         round(v.speed_kmh),
@@ -230,6 +241,7 @@ def assess(
         speed_kmh=speed_kmh,
         message=message,
         signals=tuple(found),
+        limit_kmh=round(cfg.expected_speed_kmh, 0) if cfg.expected_speed_kmh > 0 else None,
     )
 
 

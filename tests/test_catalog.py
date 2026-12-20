@@ -84,6 +84,9 @@ LONDON = {"id": "tfl-00001.07450", "name": "Piccadilly Circus", "lat": 51.5096, 
           "url": "https://example.invalid/cam.jpg", "kind": "still", "poll_s": 30}
 FAR = {"id": "tfl-99999.00001", "name": "Somewhere else", "lat": 51.5200, "lon": -0.2000,
        "url": "https://example.invalid/other.jpg", "kind": "still", "poll_s": 30}
+# A camera that publishes consecutive frames, 900 m from the London pin.
+VIDEO = {"id": "cam-video-1", "name": "Video camera", "lat": 51.5177, "lon": -0.13484,
+         "url": "https://example.invalid/stream.mjpg", "kind": "stream", "poll_s": 0.2}
 
 
 class CatalogFileTest(unittest.TestCase):
@@ -110,20 +113,38 @@ class CatalogFileTest(unittest.TestCase):
 
 
 class AdoptionTest(unittest.TestCase):
-    def test_a_pin_far_from_the_config_cameras_adopts_the_catalog_camera(self):
-        engine = build([LONDON, FAR])
+    def test_a_pin_far_from_the_config_cameras_adopts_a_catalog_camera_that_can_measure(self):
+        engine = build([LONDON, VIDEO])
         result = engine.set_shared_position(51.5096, -0.13484, now=1000.0)
         self.assertTrue(result["placed"], result)
         self.assertTrue(result.get("catalog"))
-        self.assertEqual(result["camera"], "tfl-00001.07450")
-        self.assertEqual(engine.state.active_camera_id, "tfl-00001.07450")
+        self.assertEqual(result["camera"], "cam-video-1")
+        self.assertEqual(engine.state.active_camera_id, "cam-video-1")
         self.assertIn("covers the road there, not the person", result["reason"])
 
-    def test_a_catalog_camera_that_has_not_fetched_is_unreachable_not_watching(self):
+    def test_a_still_camera_is_never_the_watching_camera(self):
         engine = build([LONDON])
+        result = engine.set_shared_position(51.5096, -0.13484, now=1000.0)
+        self.assertFalse(result["placed"], result)
+        self.assertIn("cannot measure speed", result["reason"])
+        self.assertIn("single still every 30 s", result["reason"])
+        self.assertIn("no consecutive frames to track", result["reason"])
+        self.assertEqual(engine.state.active_camera_id, "CAM-1")
+        self.assertNotIn("tfl-00001.07450", engine.state.extra)
+
+    def test_a_still_pin_names_the_nearest_camera_that_can_measure(self):
+        engine = build([LONDON, VIDEO])
+        result = engine.set_shared_position(51.5096, -0.13484, now=1000.0)
+        self.assertTrue(result["placed"], result)
+        self.assertEqual(result["camera"], "cam-video-1")
+        self.assertIn("tfl-00001.07450 Piccadilly Circus cannot measure speed", result["reason"])
+        self.assertIn("using the nearest camera that can", result["reason"])
+
+    def test_a_catalog_camera_that_has_not_fetched_is_unreachable_not_watching(self):
+        engine = build([VIDEO])
         engine.set_shared_position(51.5096, -0.13484, now=1000.0)
         snap = engine.snapshot(now=1001.0)
-        row = [c for c in snap["catalog"]["cameras"] if c["id"] == "tfl-00001.07450"][0]
+        row = [c for c in snap["catalog"]["cameras"] if c["id"] == "cam-video-1"][0]
         self.assertEqual(row["status"], "unreachable")     # no frame has arrived
         self.assertFalse(snap["camera"]["live"])
         self.assertTrue(snap["camera"]["uncalibrated"])
@@ -156,7 +177,7 @@ class AdoptionTest(unittest.TestCase):
 
 
 class UncalibratedReplyTest(unittest.TestCase):
-    """A catalog still has no metre scale on our corridor, so the reply carries none."""
+    """A catalog camera has no metre scale on our corridor, so the reply carries none."""
 
     def payload(self, lat, lon):
         return json.dumps({"entry": [{"changes": [{"value": {"messages": [{
@@ -171,32 +192,40 @@ class UncalibratedReplyTest(unittest.TestCase):
                        on_location=engine.set_shared_position)
 
     def test_a_catalog_camera_reply_has_no_corridor_metres_or_countdown(self):
-        engine = build([LONDON])
+        engine = build([VIDEO])
         out = self.hook(engine).receive(self.payload(51.5096, -0.13484), {})[1]
         reply = out["replies"][0]["answer"]
         self.assertNotIn("along the corridor", reply)
         self.assertNotIn("from the crossing", reply)
         self.assertIn("covers the road at that point, not you", reply)
         self.assertIn("No metre reading and no countdown", reply)
-        self.assertIn("tfl-00001.07450 Piccadilly Circus", reply)
+        self.assertIn("cam-video-1 Video camera", reply)
 
     def test_an_uncalibrated_camera_that_has_no_frame_says_so_instead_of_counting(self):
-        engine = build([LONDON])
+        engine = build([VIDEO])
         out = self.hook(engine).receive(self.payload(51.5096, -0.13484), {})[1]
         reply = out["replies"][0]["answer"]
         self.assertIn("No frame has arrived from it yet", reply)
         self.assertNotIn("vehicles in the frame", reply)
 
     def test_where_am_i_does_not_invent_metres_for_an_uncalibrated_camera(self):
-        engine = build([LONDON])
+        engine = build([VIDEO])
         engine.set_shared_position(51.5096, -0.13484, now=1000.0)
         snap = engine.snapshot(now=1001.0)
         reply = answer("where am i", snap, WALKER)
         self.assertNotIn("along the route", reply)
         self.assertIn("not calibrated", reply)
 
-    def test_a_calibrated_pin_still_speaks_in_metres(self):
+    def test_a_pin_on_a_still_camera_says_it_cannot_measure_speed(self):
         engine = build([LONDON])
+        out = self.hook(engine).receive(self.payload(51.5096, -0.13484), {})[1]
+        reply = out["replies"][0]["answer"]
+        self.assertIn("cannot measure speed", reply)
+        self.assertIn("single still every 30 s", reply)
+        self.assertIn("no camera in the catalog can measure speed", reply)
+
+    def test_a_calibrated_pin_still_speaks_in_metres(self):
+        engine = build([VIDEO])
         lat, lon = station_to_latlon(30.0, 0.0, LAT, LON, BEARING)
         out = self.hook(engine).receive(self.payload(lat, lon), {})[1]
         reply = out["replies"][0]["answer"]
