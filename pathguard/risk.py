@@ -190,6 +190,10 @@ def _describe(v: Vehicle, gap: float, signal: Signal, cfg: Optional[RiskConfig])
     detail = signal.detail.strip()
     # A detail that no longer holds at this instant is dropped, not quoted stale.
     tail = "" if not detail or detail == away else f" ({detail})"
+    if abs(v.speed_kmh) < 0.5:
+        # Held from a moment when it was moving, and it has stopped since: say
+        # so, or the sentence reads "0 km/h ... danger" and looks wrong.
+        tail = (tail[:-1] + ", stopped now)") if tail else " (stopped now)"
     if cfg is not None and not speed_is_plausible(v, cfg):
         return (
             f"Vehicle {v.track_id} {away} - {signal.name}{tail}; speed unreadable, so no countdown",
@@ -197,12 +201,7 @@ def _describe(v: Vehicle, gap: float, signal: Signal, cfg: Optional[RiskConfig])
         )
     # A walker needs a magnitude and a direction in words, never a minus sign.
     direction = " against the flow" if v.speed_mps < 0 else ""
-    if abs(v.speed_kmh) < 0.5:
-        # Held from a moment when it was moving; it has stopped since. Say so
-        # rather than printing "0 km/h" next to a danger.
-        speed = "0 km/h (stopped now)"
-    else:
-        speed = f"{abs(v.speed_kmh):.0f} km/h{direction}"
+    speed = f"{abs(v.speed_kmh):.0f} km/h{direction}"
     if tail and tail.strip(" ()") in speed:
         tail = ""       # the sentence already says it; do not say it twice
     if cfg is not None and cfg.expected_speed_kmh > 0:
