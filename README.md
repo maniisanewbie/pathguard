@@ -291,7 +291,7 @@ half-finished here.
 - Recorded walkthrough, in this repository:
   [`docs/media/demo.mp4`](docs/media/demo.mp4) - the console tracking vehicles in the
   camera view, a walker's phone raising a warning, and the handover from one camera to
-  the next, all captured from this build. It opens on a Kolkata street corner,
+  the next, all captured from this build, 74 seconds. It opens on a Kolkata street corner,
   real footage, CC BY-SA 4.0, Indrajit Das, shown **as context only**: no
   measurement in the film comes from it. Every number in it is measured on the
   recorded junction the road axis was calibrated on.
