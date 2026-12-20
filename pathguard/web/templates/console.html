@@ -98,7 +98,7 @@ async function tick(){
     document.getElementById("msg").textContent = s.risk.message;
     const moving = s.vehicles.filter(v=>v.moving);
     document.getElementById("rows").innerHTML = moving.map(v=>
-      `<tr><td>#${v.id}</td><td>${v.speed_kmh===null?"—":v.speed_kmh+" km/h"}</td>`+
+      `<tr><td>#${v.id}</td><td>${v.speed_kmh===null?"—":Math.abs(v.speed_kmh)+" km/h"+(v.speed_kmh<0?" against flow":"")}</td>`+
       `<td>${v.gap_m>0?v.gap_m.toFixed(0)+" m behind":"passed"}</td>`+
       `<td>${v.offset_m===undefined?"—":v.offset_m.toFixed(0)+" m"}</td></tr>`).join("")
       || `<tr><td colspan=4 class="small">no vehicle in view</td></tr>`;

@@ -211,7 +211,10 @@ Failing, in the order that matters:
   says the feed is a still.
 - **The walker's GPS is simulated** in this build. The phone page is what a real
   fix would drive, but the position comes from the configured route.
-- **One camera.** Cross-camera handoff is not part of this loop.
+- **Both demo cameras watch the same junction.** The corridor is two cameras
+  over one stretch of road, and the handover between them is real, but it is the
+  same scene from a second crop rather than two different places. A deployment
+  puts the same code on two real cameras on two stretches of the same road.
 - **The signals are not equally solid.** Conflict path, speeding, wrong way and
   proximity are measured from the image and from the calibration. "No lights" is
   a brightness test on a dark frame, and drifting needs a lateral speed, which is

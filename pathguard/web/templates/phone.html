@@ -107,10 +107,14 @@ async function tick(){
                            level==="watch"?"#e3b341":"#3ecf8e";
     if(level!==lastLevel){ beep(level); lastLevel=level; }
     const al=document.getElementById("alerts");
-    if(s.alerts.length){ al.innerHTML=s.alerts.slice().reverse().map(a=>
-      `<div style="padding:4px 0;border-bottom:1px solid #1f2a35">
+    if(s.alerts.length){ al.innerHTML=s.alerts.slice().reverse().map(a=>{
+      const kmh = (a.speed_kmh===null||a.speed_kmh===undefined) ? "" : `${Math.abs(a.speed_kmh)} km/h`;
+      const flow = (a.speed_kmh!==null && a.speed_kmh!==undefined && a.speed_kmh<0) ? " against the flow" : "";
+      const secs = (a.ttc_s===null||a.ttc_s===undefined) ? "" : ` · ${a.ttc_s} s`;
+      return `<div style="padding:4px 0;border-bottom:1px solid #1f2a35">
        <b style="color:${a.level==='danger'?'#f85149':a.level==='warn'?'#f0883e':'#e3b341'}">${a.level.toUpperCase()}</b>
-       vehicle ${a.vehicle} · ${a.speed_kmh} km/h · ${a.ttc_s}s</div>`).join(""); }
+       vehicle ${a.vehicle}${kmh?" · "+kmh+flow:""}${secs} · ${a.reason}</div>`;
+    }).join(""); }
   }catch(e){}
 }
 tick(); setInterval(tick,500);

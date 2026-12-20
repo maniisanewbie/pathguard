@@ -180,8 +180,10 @@ def assess(
     if gap > cfg.min_gap_m and v.speed_mps > 0:
         ttc = round(gap / v.speed_mps, TTC_PLACES)
     detail = signal.detail
+    # A walker needs a magnitude and a direction in words, never a minus sign.
+    direction = " against the flow" if v.speed_mps < 0 else ""
     message = (
-        f"Vehicle {v.track_id} at {v.speed_kmh:.0f} km/h, {abs(gap):.0f} m away"
+        f"Vehicle {v.track_id} at {abs(v.speed_kmh):.0f} km/h{direction}, {abs(gap):.0f} m away"
         f" - {signal.name} ({detail})"
     )
     return Risk(
@@ -258,8 +260,9 @@ def refresh(risk: Risk, walker_station_m: float, vehicles: Iterable[Vehicle], ni
         if signals:
             detail = f"{ttc} s" if signals[0].name == "conflict path" and ttc is not None else signals[0].detail
             signals[0] = Signal(signals[0].name, signals[0].level, detail, v.track_id)
+        direction = " against the flow" if v.speed_mps < 0 else ""
         message = (
-            f"Vehicle {v.track_id} at {v.speed_kmh:.0f} km/h, {abs(gap):.0f} m away"
+            f"Vehicle {v.track_id} at {abs(v.speed_kmh):.0f} km/h{direction}, {abs(gap):.0f} m away"
             f" - {risk.reason}" + (f" ({signals[0].detail})" if signals else "")
         )
         return Risk(

@@ -52,6 +52,11 @@ one signal among several, not the gate.
   from the configured route and walking speed, and the coordinates are stepped
   along the road bearing. The phone page is exactly what a GPS feed would drive,
   but in this build the GPS is simulated. This is the largest honest gap.
+- **Both demo cameras watch the same junction.** The corridor is two cameras over
+  one stretch of road: the handover at 150 m is real and driven by the walker's
+  position, but both see the same scene from different crops, so this proves the
+  handover logic and not two separated sites. Two real cameras on two stretches
+  of the same road are the same code and the same config shape.
 - **One camera at a time.** Several cameras run and the handover is real, but the
   walker is only ever covered by one camera at once. A camera that has not yet
   seen the vehicle cannot warn about it, so the first camera to see the threat
