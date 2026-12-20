@@ -174,5 +174,14 @@
       "terms": "Digitraffic open data, CC BY 4.0. Publishes stills only.",
       "terms_url": "https://www.digitraffic.fi/en/road-traffic/"
     }
-  ]
+  ],
+  "whatsapp": {
+    "enabled": false,
+    "phone_number_id": "",
+    "to": "",
+    "token_env": "PATHGUARD_WHATSAPP_TOKEN",
+    "api_version": "v21.0",
+    "min_interval_s": 20.0,
+    "timeout_s": 5.0
+  }
 }

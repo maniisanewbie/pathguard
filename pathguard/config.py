@@ -175,6 +175,35 @@ class UiConfig:
 
 
 @dataclass(frozen=True)
+class WhatsAppConfig:
+    """Whether alerts are also delivered on WhatsApp, and to which number.
+
+    Off unless a config says otherwise. The token is read from the environment
+    at run time and is never written into the repository, so a checkout with
+    `enabled: true` but no token cannot send either: it reports the missing
+    variable and leaves the phone page to do the warning.
+    """
+
+    enabled: bool = False
+    phone_number_id: str = ""
+    to: str = ""
+    token_env: str = "PATHGUARD_WHATSAPP_TOKEN"
+    api_version: str = "v21.0"
+    min_interval_s: float = 20.0
+    timeout_s: float = 5.0
+
+    def __post_init__(self) -> None:
+        if self.min_interval_s < 0:
+            raise ConfigError("whatsapp.min_interval_s cannot be negative")
+        if self.timeout_s <= 0:
+            raise ConfigError("whatsapp.timeout_s must be positive")
+        if self.enabled and not self.phone_number_id:
+            raise ConfigError("whatsapp.enabled needs whatsapp.phone_number_id")
+        if self.enabled and not self.to:
+            raise ConfigError("whatsapp.enabled needs whatsapp.to")
+
+
+@dataclass(frozen=True)
 class CameraConfig:
     id: str
     name: str
@@ -212,6 +241,7 @@ class AppConfig:
     walker: WalkerConfig
     risk: RiskConfig
     ui: UiConfig = UiConfig()
+    whatsapp: WhatsAppConfig = WhatsAppConfig()
     feeds: Tuple[Dict[str, Any], ...] = ()
     path: str = ""
 
@@ -344,6 +374,16 @@ def load_config(path: str) -> AppConfig:
     walker = WalkerConfig(**{k: float(v) for k, v in raw.get("walker", {}).items()})
     risk = RiskConfig(**{k: float(v) for k, v in raw.get("risk", {}).items()})
     ui = UiConfig(**{k: float(v) for k, v in raw.get("ui", {}).items()})
+    wa_raw = raw.get("whatsapp", {}) or {}
+    whatsapp = WhatsAppConfig(
+        enabled=bool(wa_raw.get("enabled", False)),
+        phone_number_id=str(wa_raw.get("phone_number_id", "")),
+        to=str(wa_raw.get("to", "")),
+        token_env=str(wa_raw.get("token_env", "PATHGUARD_WHATSAPP_TOKEN")),
+        api_version=str(wa_raw.get("api_version", "v21.0")),
+        min_interval_s=float(wa_raw.get("min_interval_s", 20.0)),
+        timeout_s=float(wa_raw.get("timeout_s", 5.0)),
+    )
 
     return AppConfig(
         cameras=cameras,
@@ -351,6 +391,7 @@ def load_config(path: str) -> AppConfig:
         walker=walker,
         risk=risk,
         ui=ui,
+        whatsapp=whatsapp,
         feeds=tuple(raw.get("feeds", ())),
         path=os.path.abspath(path),
     )

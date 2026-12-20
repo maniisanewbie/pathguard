@@ -197,6 +197,9 @@ presented as camera footage; where it appears at all it is human context in the
 recorded demo, and it is labelled as such. Every qualifying camera we have is
 outside India, which is the honest consequence of that rule.
 
+Credits and licences for every clip, model and feed are in
+[`docs/credits.md`](docs/credits.md).
+
 The footage the demo runs on is a **US junction from a public traffic camera**
 (City of Bellevue, `150th Ave NE at Eastgate`, 11 Sep 2017). The geometry, the
 walking route and the thresholds are configured for an Indian urban crossing;
@@ -246,19 +249,54 @@ Failing, in the order that matters:
 
 Full detail: [`docs/results.md`](docs/results.md).
 
-## 7. Demo and links
+## 7. Alerts on WhatsApp (built, off by default)
+
+The phone page is the warning. WhatsApp is a second way to receive the same
+one, for a walker who has the page closed. It ships in this repository and it
+is switched off: nothing is sent unless a config sets `whatsapp.enabled` to
+true, and the Cloud API token is read from the environment at run time
+(`PATHGUARD_WHATSAPP_TOKEN` unless the config names another variable), never
+from the repository. The hosted demo and a default checkout send nothing.
+
+```json
+"whatsapp": {
+  "enabled": true,
+  "phone_number_id": "<Cloud API phone number id>",
+  "to": "+91XXXXXXXXXX",
+  "min_interval_s": 20
+}
+```
+
+With it on, each alert level change produces one message carrying the same
+sentence the page shows - "PathGuard WARN: Vehicle 23 at 32 km/h, 6 m away -
+close to you". It is rate limited to one message per `min_interval_s`, and an
+alert held back by that limit is the worst level seen while it waited, so a
+danger is never lost to the limit. A send that fails, or a missing token, is
+recorded and swallowed: the page alert, the console and the alert log are
+already written by then and never wait on Meta. `python -m pathguard run`
+prints one line at startup saying whether the channel is off, on, or on with no
+token.
+
+Not built yet: the other direction, asking in the chat what the page shows.
+That needs an inbound webhook, and it is the next step rather than something
+half-finished here.
+
+## 8. Demo and links
 
 - Repository: https://github.com/maniisanewbie/roadsafe
 - Operator guide: [`docs/operator-guide.md`](docs/operator-guide.md)
 - Deployment: [`docs/deployment.md`](docs/deployment.md)
 - Screenshots: [`docs/img/phone.png`](docs/img/phone.png),
   [`docs/img/console.png`](docs/img/console.png)
-- Recorded walkthrough (69 s), in this repository:
+- Recorded walkthrough, in this repository:
   [`docs/media/demo.mp4`](docs/media/demo.mp4) - the console tracking vehicles in the
   camera view, a walker's phone raising a warning, and the handover from one camera to
-  the next, all captured from this build.
+  the next, all captured from this build. It opens on a Kolkata street corner,
+  real footage, CC BY-SA 4.0, Indrajit Das, shown **as context only**: no
+  measurement in the film comes from it. Every number in it is measured on the
+  recorded junction the road axis was calibrated on.
 
-## 8. Who built what
+## 9. Who built what
 
 Team: **Manikandan L, Irshaad, Aditi Ram, Safroon Nisha.**
 
@@ -285,7 +323,7 @@ pathguard/
   web/             the phone page, the console, the JSON and MJPEG endpoints
 configs/urban_junction.json  camera, road calibration, walker, thresholds, feeds
 scripts/           model and footage download
-tests/             98 tests: geometry, speed, tracking, risk, config, sources, engine
+tests/             111 tests: geometry, speed, tracking, risk, config, sources, engine, notify
 docs/              sources.md, results.md, calibration.md, operator-guide.md,
                    deployment.md, shot-list.md, screenshots
 ```

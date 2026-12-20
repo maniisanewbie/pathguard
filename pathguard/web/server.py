@@ -92,6 +92,7 @@ def run(engine: Engine, host: str = "127.0.0.1", port: int = 8090) -> None:
     for cam in engine.cfg.cameras:
         mode = engine.workers[cam.id].state.mode
         print(f"  camera {cam.id:<8} {cam.name}  [{mode}]")
+    print(f"  whatsapp         {engine.notifier.summary()}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

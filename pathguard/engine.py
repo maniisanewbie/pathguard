@@ -23,6 +23,7 @@ from .annotate import annotate
 from .config import AppConfig, CameraConfig
 from .detection import VEHICLE_CLASS_IDS, Detector
 from .geometry import RoadAxis, in_region, station_to_latlon
+from .notify import WhatsAppChannel
 from .risk import RANK, Risk, Vehicle, assess, assess_presence, is_escalation, refresh, speed_is_plausible
 from .sources import CameraSource, open_source
 from .speed import SpeedEstimator
@@ -339,8 +340,10 @@ class Engine:
         cfg: AppConfig,
         sources: Optional[Dict[str, CameraSource]] = None,
         detector: Optional[Detector] = None,
+        notifier: Optional[WhatsAppChannel] = None,
     ) -> None:
         self.cfg = cfg
+        self.notifier = notifier if notifier is not None else WhatsAppChannel(cfg.whatsapp)
         self.state = LiveState(cfg)
         self.workers: Dict[str, CameraWorker] = {}
         for cam in cfg.cameras:
@@ -452,6 +455,7 @@ class Engine:
             worker = self.workers[self.state.active_camera_id]
             vehicles = list(worker.state.vehicles.values())
             previous = self.state.risk.level
+            raised = None
             if worker.measured:
                 risk = assess(self.state.walker.station_m, vehicles, self.cfg.risk, night=False)
             else:
@@ -459,8 +463,7 @@ class Engine:
             self.state.risk = risk
             self._hold_banner(risk, now, worker, vehicles)
             if is_escalation(previous, risk.level):
-                self.state.alert_history.append(
-                    {
+                raised = {
                         "t": round(now, 1),
                         "level": risk.level,
                         "camera": cam.id,
@@ -471,11 +474,18 @@ class Engine:
                         "speed_kmh": None if (risk.speed_kmh is None or not worker.measured) else round(risk.speed_kmh),
                         "reason": risk.reason,
                         "signals": [s.name for s in risk.signals],
-                    }
-                )
+                        "message": risk.message,
+                }
+                self.state.alert_history.append(raised)
                 del self.state.alert_history[:-ALERT_HISTORY]
             self.state.frame_risk = risk
             self.state.updated_at = now
+        # Outside the lock on purpose: a network call must never hold the state
+        # that the pages read, and the alert is already logged by this point.
+        if raised is not None:
+            self.notifier.on_alert(raised)
+        else:
+            self.notifier.flush()
 
     # -- what the pages and the tests read ------------------------------
     def snapshot(self) -> dict:
