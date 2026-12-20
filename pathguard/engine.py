@@ -280,7 +280,9 @@ class LiveState:
                     "message": shown.message,
                     "reason": shown.reason,
                     "signals": [sig.name for sig in shown.signals],
-                    "limit_kmh": shown.limit_kmh,
+                    "limit_kmh": (shown.limit_kmh if shown.limit_kmh is not None
+                                  else (round(self.cfg.risk.expected_speed_kmh, 0)
+                                        if self.cfg.risk.expected_speed_kmh > 0 else None)),
                     "live_level": self.risk.level,
                     "age_s": round(now - self.updated_at, 1),
                 },

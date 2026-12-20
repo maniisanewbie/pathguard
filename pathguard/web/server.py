@@ -24,7 +24,7 @@ FILM = Path(__file__).resolve().parents[2] / "docs" / "media" / "demo.mp4"
 def load_templates(directory: Path = TEMPLATES) -> Dict[str, bytes]:
     """Read the pages once at startup rather than on every request."""
     pages = {}
-    for name in ("home", "phone", "console", "chat"):
+    for name in ("home", "phone", "console", "chat", "stage"):
         pages[name] = (directory / f"{name}.html").read_bytes()
     return pages
 
@@ -112,6 +112,10 @@ def serve(engine: Engine, host: str = "127.0.0.1", port: int = 8090) -> Threadin
         def do_GET(self) -> None:  # noqa: N802
             path = self.path.split("?")[0]
             if path == "/":
+                # The submitted link lands here: the footage, its analysis and the
+                # chat on one page, already running.
+                self._send(200, pages["stage"], "text/html; charset=utf-8")
+            elif path == "/film":
                 self._send(200, pages["home"], "text/html; charset=utf-8")
             elif path == "/phone":
                 self._send(200, pages["phone"], "text/html; charset=utf-8")

@@ -216,5 +216,59 @@ class CameraFootageTest(unittest.TestCase):
             self.assertEqual(fh.read(), b"\xff\xd8fake")
 
 
+class SpeedingAnswerTest(unittest.TestCase):
+    """The product question: is anything over the limit, and by how much."""
+
+    def snap(self, speeds, limit=50.0):
+        return {"camera": {"id": "CAM-BDG", "speed_is_estimate": True, "recorded": True},
+                "risk": {"level": "clear", "message": "No vehicle near you", "limit_kmh": limit},
+                "vehicles": [{"id": i, "speed_kmh": v} for i, v in enumerate(speeds)],
+                "alerts": [], "walker": {}, "catalog": {"count": 0}}
+
+    def test_nothing_over_the_limit_says_so_with_the_fastest(self):
+        from pathguard.chat import answer
+        reply = answer("is anything speeding", self.snap([38.0, 22.0]))
+        self.assertIn("Nothing in view is over the 50 km/h limit", reply)
+        self.assertIn("38 km/h (estimated)", reply)
+        self.assertIn("no speeding alert has fired", reply)
+
+    def test_a_vehicle_over_the_limit_is_named_with_its_speed(self):
+        from pathguard.chat import answer
+        reply = answer("which vehicles are speeding", self.snap([38.0, 61.0]))
+        self.assertIn("Over the 50 km/h limit", reply)
+        self.assertIn("vehicle 1 at about 61 km/h", reply)
+
+    def test_no_limit_means_no_claim(self):
+        from pathguard.chat import answer
+        reply = answer("is anything speeding", self.snap([61.0], limit=None))
+        self.assertIn("will not call anything speeding", reply)
+
+
+class StagePageTest(unittest.TestCase):
+    """The page a judge lands on: footage, analysis and chat, honest about the clip."""
+
+    def page(self):
+        import pathlib
+        return pathlib.Path("pathguard/web/templates/stage.html").read_text()
+
+    def test_it_carries_the_footage_the_analysis_and_the_chat(self):
+        page = self.page()
+        self.assertIn('src="/stream"', page)
+        self.assertIn('fetch("/api/chat"', page)
+        self.assertIn("VEHICLES IN VIEW", page)
+        self.assertIn("FASTEST IN VIEW", page)
+
+    def test_it_says_plainly_that_this_clip_has_no_speeder(self):
+        page = self.page()
+        self.assertIn("no speeding alert fires in this footage", page)
+        self.assertIn("tops out at 38 km/h", page)
+        self.assertIn("50 km/h urban limit", page)
+
+    def test_it_is_dark_only(self):
+        page = self.page()
+        self.assertIn("--bg:#080b10", page)
+        self.assertNotIn("prefers-color-scheme", page)
+
+
 if __name__ == "__main__":
     unittest.main()

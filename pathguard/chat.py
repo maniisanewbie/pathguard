@@ -282,7 +282,30 @@ def _one_vehicle(snapshot: Dict[str, object], ident: int) -> str:
     return f"Vehicle {ident} is in view at {abs(float(row['speed_kmh'])):.0f} km/h, {_metres(row.get('gap_m'))} away{side}."
 
 
+def _speeding(snapshot: Dict[str, object]) -> str:
+    """Which vehicles are over the limit, and what that means when none are."""
+    limit = _risk(snapshot).get("limit_kmh")
+    vehicles = _vehicles(snapshot)
+    est = bool(_camera(snapshot).get("speed_is_estimate"))
+    if limit is None:
+        return "I do not have a speed limit for this camera, so I will not call anything speeding."
+    tag = " (estimated)" if est else ""
+    over = [v for v in vehicles if v.get("speed_kmh") is not None and abs(float(v["speed_kmh"])) > float(limit)]
+    if over:
+        rows = ", ".join(f"vehicle {v['id']} at about {abs(float(v['speed_kmh'])):.0f} km/h{tag}"
+                         for v in over[:4])
+        return (f"Over the {float(limit):.0f} km/h limit right now: {rows}. "
+                f"That is what raises the speeding alert.")
+    fastest = max((abs(float(v["speed_kmh"])) for v in vehicles if v.get("speed_kmh") is not None), default=None)
+    if fastest is None:
+        return (f"No vehicle in view is being tracked fast enough to read a speed. The limit here is "
+                f"{float(limit):.0f} km/h, and nothing has been reported above it.")
+    return (f"Nothing in view is over the {float(limit):.0f} km/h limit. The fastest tracked vehicle is "
+            f"about {fastest:.0f} km/h{tag}, so no speeding alert has fired in this footage.")
+
+
 ROUTES = (
+    (WALKER, ("speeding", "speed", "fast", "limit", "overspeed"), _speeding),
     (WALKER, ("where", "position", "along"), _where),
     (WALKER, ("crossing", "far"), _crossing),
     (WALKER, ("see", "seen", "recognise", "identify"), _can_you_see_me),
