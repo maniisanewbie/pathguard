@@ -140,6 +140,13 @@ class AdoptionTest(unittest.TestCase):
         self.assertIn("tfl-00001.07450 Piccadilly Circus cannot measure speed", result["reason"])
         self.assertIn("using the nearest camera that can", result["reason"])
 
+    def test_an_adopted_catalog_camera_says_its_speeds_are_estimates(self):
+        engine = build([VIDEO])
+        engine.set_shared_position(51.5096, -0.13484, now=1000.0)
+        cam = engine.snapshot(now=1001.0)["camera"]
+        self.assertTrue(cam["uncalibrated"])
+        self.assertTrue(cam["speed_is_estimate"])
+
     def test_a_catalog_camera_that_has_not_fetched_is_unreachable_not_watching(self):
         engine = build([VIDEO])
         engine.set_shared_position(51.5096, -0.13484, now=1000.0)

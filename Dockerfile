@@ -22,4 +22,4 @@ RUN python -m pathguard check --config configs/urban_junction.json
 
 EXPOSE 8090
 
-CMD ["python", "-m", "pathguard", "run", "--config", "configs/urban_junction.json", "--host", "0.0.0.0", "--port", "8090"]
+CMD ["python", "-m", "pathguard", "run", "--config", "configs/urban_junction_bandung.json", "--host", "0.0.0.0", "--port", "8090"]

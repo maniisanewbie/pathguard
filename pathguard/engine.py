@@ -550,6 +550,9 @@ class Engine:
             id=entry.id, name=entry.name, source=spec, crop=(0, 0, 1280, 720),
             road=road, covers_m=(0.0, 60.0), lat=entry.lat, lon=entry.lon,
             note="catalog camera, uncalibrated",
+            # Adopted at run time from a catalog entry, which carries no
+            # calibration for our corridor: its speeds are estimates, always.
+            speed_is_estimate=True,
         )
         worker = CameraWorker(self.cfg, cam, detector=self._detector)
         self.workers[cam.id] = worker
