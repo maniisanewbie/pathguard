@@ -197,7 +197,12 @@ def _describe(v: Vehicle, gap: float, signal: Signal, cfg: Optional[RiskConfig])
         )
     # A walker needs a magnitude and a direction in words, never a minus sign.
     direction = " against the flow" if v.speed_mps < 0 else ""
-    speed = f"{abs(v.speed_kmh):.0f} km/h{direction}"
+    if abs(v.speed_kmh) < 0.5:
+        # Held from a moment when it was moving; it has stopped since. Say so
+        # rather than printing "0 km/h" next to a danger.
+        speed = "0 km/h (stopped now)"
+    else:
+        speed = f"{abs(v.speed_kmh):.0f} km/h{direction}"
     if tail and tail.strip(" ()") in speed:
         tail = ""       # the sentence already says it; do not say it twice
     if cfg is not None and cfg.expected_speed_kmh > 0:
