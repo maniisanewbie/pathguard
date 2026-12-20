@@ -6,7 +6,14 @@ puts the two together and tells the walker, in seconds, when a vehicle is going
 to reach them.
 
 Built for the IIT Madras CoERS / PanIIT **Road Safety Innovation Challenge 2027**,
-Theme 2: AI that coordinates traffic cameras.
+theme: **"Protecting Two-Wheeler Riders and Pedestrians"**.
+
+**The safety outcome, first:** a pedestrian walking along or across a semi-rural
+highway gets a warning on their own phone, in seconds, when a vehicle near them
+is closing, speeding, coming the wrong way, drifting towards them, running dark,
+or simply too close. The point is not to measure traffic. It is to give the
+person in the road the few seconds in which they can still step back, stop, or
+wait. Traffic cameras are the sensor this uses, not the thing it produces.
 
 ---
 
@@ -119,7 +126,8 @@ console prints it.
 
 ## 4. Setup and run
 
-Requires Python 3.10 or newer. CPU only, no GPU, no API keys.
+Requires Python 3.10 or newer. CPU only, no GPU, no API keys. Verified by
+cloning the repository into an empty directory and following only these steps.
 
 ```bash
 git clone https://github.com/maniisanewbie/roadsafe
@@ -158,7 +166,7 @@ python -m unittest discover -s tests -t .
 | Part | What | Cost |
 | --- | --- | --- |
 | Camera footage | Statens vegvesen road cameras, E6 Midtskog and Vingnes (NLOD 1.0); Caltrans CCTV, I-80 and US-50 (public domain); City of Bellevue Traffic Video Dataset, `150th Ave NE at Eastgate`, 11 Sep 2017 12:08 | free |
-| Detection model | YOLOX-S, ONNX, 35 MB, Apache-2.0 | free |
+| Detection model | **YOLOX-S**, ONNX export from the OpenCV Zoo model zoo (`object_detection_yolox_2022nov.onnx`), 35 MB, Apache-2.0, fetched by `scripts/fetch_model.py` | free |
 | Runtime | Python 3.10, numpy, OpenCV, onnxruntime | free |
 | Hardware | one laptop, CPU only | already owned |
 | Hosting | none. Runs on localhost; nothing is deployed | free |
