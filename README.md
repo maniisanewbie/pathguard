@@ -162,7 +162,12 @@ Then open:
 - **walker's phone** http://127.0.0.1:8090/phone
 - **operator console** http://127.0.0.1:8090/console
 
-The console and the phone page render the same snapshot the chat answers from,
+The front page also lists what is in view right now: one row per tracked
+vehicle with the type the detector gave it, its id and its estimated speed,
+stacked on a phone and side by side on a desktop. The type is the detector's
+own class - two-wheeler, car, truck, bus - and nothing is inferred past that, so
+a car that might be an auto-rickshaw is reported as a car rather than guessed
+at. The console and the phone page render the same snapshot the chat answers from,
 so a question in the chat and the screen cannot disagree. The film on the front
 page is served from `docs/media/demo.mp4`, the same file in this repository, not
 a second copy.
@@ -309,7 +314,8 @@ The other direction is the same channel: the walker can ask in the chat what
 the page shows, and an operator can ask what the junction is doing. Both answers
 come from the same snapshot the console and the phone page render, so a chat
 answer and the screen cannot disagree. The walker's questions are where they
-are, how far the crossing is, which camera is watching, what vehicles are near
+are, how far the crossing is, which camera is watching, what vehicles are near,
+what types are in view, how many of one type there are, how fast one of them is,
 and the last alerts; the operator's are what the junction is doing now, which
 cameras are active, what is in view and what fired. The answering is in
 `pathguard/chat.py` and is covered by tests; a question it cannot answer gets
@@ -532,7 +538,7 @@ configs/urban_junction.json  camera, road calibration, walker, thresholds, feeds
 configs/urban_junction_bandung.json  the demo: a recording of a live Bandung camera
 configs/camera_catalog.json  public TfL and Bandung cameras + the demo cameras
 scripts/           model and footage download
-tests/             234 tests: geometry, speed, tracking, risk, config, sources,
+tests/             240 tests: geometry, speed, tracking, risk, config, sources,
                    engine, notify, chat, the catalog, the chat page, Telegram
 docs/              sources.md, results.md, calibration.md, operator-guide.md,
                    deployment.md, shot-list.md, screenshots

@@ -304,7 +304,52 @@ def _speeding(snapshot: Dict[str, object]) -> str:
             f"about {fastest:.0f} km/h{tag}, so no speeding alert has fired in this footage.")
 
 
+
+def _typed(snapshot: Dict[str, object]) -> List[Dict[str, object]]:
+    return [v for v in _vehicles(snapshot) if v.get("type")]
+
+
+def _types(snapshot: Dict[str, object]) -> str:
+    """What kinds of vehicle are in view, from the detector's own classes."""
+    rows = _typed(snapshot)
+    if not rows:
+        return "No vehicle is in view right now, so I have no types to report."
+    counted: Dict[str, int] = {}
+    for row in rows:
+        counted[str(row["type"])] = counted.get(str(row["type"]), 0) + 1
+    parts = ", ".join(f"{n} {kind}" + ("s" if n > 1 and not kind.endswith("s") else "")
+                      for kind, n in sorted(counted.items()))
+    est = " (estimated)" if _camera(snapshot).get("speed_is_estimate") else ""
+    speeds = ", ".join(
+        f"#{row['id']} {row['type']} about {abs(float(row['speed_kmh'])):.0f} km/h{est}"
+        for row in rows[:5] if row.get("speed_kmh") is not None)
+    return (f"In view: {parts}. " + (f"{speeds}. " if speeds else "")
+            + "Types come from the detector's own classes, so a car is reported as a car even "
+              "when it might be an auto-rickshaw.")
+
+
+def _how_many(snapshot: Dict[str, object], word: str) -> Optional[str]:
+    """How many of one kind are in view, when the question names a kind."""
+    rows = _typed(snapshot)
+    wanted = {"two-wheelers": "two-wheeler", "two-wheeler": "two-wheeler",
+              "bikes": "two-wheeler", "bike": "two-wheeler", "motorcycle": "two-wheeler",
+              "motorcycles": "two-wheeler", "cars": "car", "car": "car",
+              "trucks": "truck", "truck": "truck", "lorries": "truck", "lorry": "truck",
+              "buses": "bus", "bus": "bus"}.get(word)
+    if wanted is None:
+        return None
+    same = [row for row in rows if str(row.get("type")) == wanted]
+    if not same:
+        return f"No {wanted} in view right now."
+    est = " (estimated)" if _camera(snapshot).get("speed_is_estimate") else ""
+    speeds = ", ".join(f"#{row['id']} about {abs(float(row['speed_kmh'])):.0f} km/h{est}"
+                       for row in same if row.get("speed_kmh") is not None)
+    return (f"{len(same)} {wanted}{'s' if len(same) > 1 and not wanted.endswith('s') else ''} in view"
+            + (f": {speeds}." if speeds else "."))
+
+
 ROUTES = (
+    (WALKER, ("types", "type", "kinds", "kind"), _types),
     (WALKER, ("speeding", "speed", "fast", "limit", "overspeed"), _speeding),
     (WALKER, ("where", "position", "along"), _where),
     (WALKER, ("crossing", "far"), _crossing),
@@ -340,6 +385,17 @@ def answer(text: str, snapshot: Dict[str, object], audience: str = WALKER) -> st
     ident = _asked_vehicle(text)
     if ident is not None and audience == WALKER:
         return _one_vehicle(snapshot, ident)
+    # "how many two-wheelers", "how fast is the truck": a kind of vehicle was
+    # named, so answer about that kind rather than the scene as a whole.
+    lowered = (text or "").lower()
+    if audience == WALKER and ("how many" in lowered or "count" in lowered
+                               or "fast" in lowered or "speed" in lowered):
+        for word in ("two-wheelers", "two-wheeler", "motorcycles", "bikes", "bike",
+                     "cars", "car", "trucks", "truck", "lorries", "lorry", "buses", "bus"):
+            if word in words:
+                typed = _how_many(snapshot, word)
+                if typed:
+                    return typed
     for who, keywords, handler in ROUTES:
         if who != audience:
             continue

@@ -33,6 +33,7 @@ class Vehicle:
     seen_at: float
     offset_mps: float = 0.0     # lateral speed, positive away from the axis
     unlit: bool = False         # no bright cluster in the box, measured on a dark frame
+    class_name: str = "vehicle"  # the detector's own class, never a guess
 
     @property
     def speed_kmh(self) -> float:

@@ -34,6 +34,15 @@ from .tracking import Tracker
 STALE_AFTER_S = 2.0
 ALERT_HISTORY = 20
 MEASURABLE_KINDS = ("stream",)     # kinds that give consecutive frames
+
+# What the detector's classes are called in front of a person.
+TYPE_NAMES = {
+    "motorcycle": "two-wheeler",
+    "bicycle": "cycle",
+    "car": "car",
+    "truck": "truck",
+    "bus": "bus",
+}
 HANDOFF_HISTORY = 20
 SCORE_HZ = 10.0
 
@@ -203,6 +212,10 @@ class LiveState:
                     "gap_m": round(self.walker.station_m - v.station_m, 1),
                     # A vehicle going the wrong way is moving; it is not parked.
                     "moving": state.mode == "presence" or abs(v.speed_kmh) >= 7.0,
+                    # The class the detector reported for this box. Nothing is
+                    # inferred beyond it: a car is a car even if it might be an
+                    # auto-rickshaw, because the model cannot tell them apart.
+                    "type": TYPE_NAMES.get(v.class_name, v.class_name),
                 }
                 for v in state.vehicles.values()
             ]
@@ -424,6 +437,7 @@ class CameraWorker:
                 seen_at=now,
                 offset_mps=offset_mps,
                 unlit=unlit,
+                class_name=tr.class_name,
             )
         for vid in [v for v, veh in self.state.vehicles.items() if v not in seen and now - veh.seen_at > STALE_AFTER_S]:
             del self.state.vehicles[vid]

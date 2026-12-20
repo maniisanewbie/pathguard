@@ -270,5 +270,53 @@ class StagePageTest(unittest.TestCase):
         self.assertNotIn("prefers-color-scheme", page)
 
 
+class VehicleTypeTest(unittest.TestCase):
+    """Types come from the detector's own classes, and the chat can answer about them."""
+
+    def snap(self, rows):
+        return {"camera": {"speed_is_estimate": True, "recorded": True},
+                "risk": {"level": "clear", "message": "No vehicle near you", "limit_kmh": 50.0},
+                "vehicles": rows, "alerts": [], "walker": {}, "catalog": {"count": 0}}
+
+    def test_the_types_question_lists_what_is_in_view(self):
+        from pathguard.chat import answer
+        reply = answer("what types of vehicles are in view", self.snap(
+            [{"id": 3, "type": "two-wheeler", "speed_kmh": 38.0},
+             {"id": 4, "type": "car", "speed_kmh": 22.0}]))
+        self.assertIn("1 car, 1 two-wheeler", reply)
+        self.assertIn("#3 two-wheeler about 38 km/h (estimated)", reply)
+        self.assertIn("auto-rickshaw", reply)      # says what it cannot tell apart
+
+    def test_how_many_of_one_kind(self):
+        from pathguard.chat import answer
+        snap = self.snap([{"id": 3, "type": "two-wheeler", "speed_kmh": 38.0},
+                          {"id": 5, "type": "two-wheeler", "speed_kmh": 21.0}])
+        self.assertIn("2 two-wheelers in view", answer("how many two-wheelers", snap))
+        self.assertIn("No bus in view", answer("how many buses", snap))
+
+    def test_how_fast_is_one_kind(self):
+        from pathguard.chat import answer
+        reply = answer("how fast is the truck", self.snap([{"id": 7, "type": "truck", "speed_kmh": 44.0}]))
+        self.assertIn("1 truck in view", reply)
+        self.assertIn("44 km/h (estimated)", reply)
+
+    def test_no_vehicle_means_no_types(self):
+        from pathguard.chat import answer
+        self.assertIn("No vehicle is in view", answer("what types of vehicles are in view", self.snap([])))
+
+    def test_the_engine_labels_a_type_from_the_detectors_class(self):
+        from pathguard.engine import TYPE_NAMES
+        self.assertEqual(TYPE_NAMES["motorcycle"], "two-wheeler")
+        self.assertEqual(TYPE_NAMES["car"], "car")
+        self.assertNotIn("auto", " ".join(TYPE_NAMES.values()))
+
+    def test_the_panel_is_on_the_page(self):
+        import pathlib
+        page = pathlib.Path("pathguard/web/templates/stage.html").read_text()
+        self.assertIn("IN VIEW NOW · TYPE, ID, SPEED", page)
+        self.assertIn('id="vrows"', page)
+        self.assertIn("v.type", page)
+
+
 if __name__ == "__main__":
     unittest.main()
