@@ -2,7 +2,17 @@
 import unittest
 
 from pathguard.config import RiskConfig
-from pathguard.risk import Risk, Vehicle, assess, candidates, classify, is_escalation, refresh
+from pathguard.risk import (
+    Risk,
+    Vehicle,
+    assess,
+    candidates,
+    classify,
+    is_escalation,
+    refresh,
+    signals_for,
+    speed_is_plausible,
+)
 
 
 def vehicle(track_id=1, station=0.0, offset=0.0, speed_mps=10.0, offset_mps=0.0, unlit=False):
@@ -165,6 +175,34 @@ class EscalationTest(unittest.TestCase):
         self.assertFalse(is_escalation("warn", "warn"))
         self.assertFalse(is_escalation("danger", "clear"))
         self.assertFalse(is_escalation("clear", "clear"))
+
+
+class SpeedCeilingTest(unittest.TestCase):
+    """A speed far above what the road carries is an error, not a vehicle."""
+
+    def setUp(self):
+        self.cfg = RiskConfig(expected_speed_kmh=45.0, speed_ceiling_ratio=2.0)
+
+    def test_a_plausible_speed_passes(self):
+        self.assertTrue(speed_is_plausible(vehicle(speed_mps=12.0), self.cfg))
+
+    def test_a_box_jump_is_not_a_speed(self):
+        self.assertFalse(speed_is_plausible(vehicle(speed_mps=38.0), self.cfg))   # 138 km/h
+
+    def test_an_impossible_speed_raises_no_speed_signal(self):
+        v = vehicle(track_id=7, station=60.0, speed_mps=38.0)
+        names = [sig.name for sig in signals_for(100.0, v, self.cfg)]
+        self.assertNotIn("speeding", names)
+        self.assertNotIn("conflict path", names)
+
+    def test_an_impossible_speed_is_shown_as_no_number(self):
+        v = vehicle(track_id=7, station=8.0, speed_mps=38.0)
+        risk = assess(12.0, [v], self.cfg)
+        self.assertNotEqual(risk.level, "clear")
+        self.assertIsNone(risk.speed_kmh)
+        self.assertIsNone(risk.ttc_s)
+        self.assertIn("speed unreadable", risk.message)
+        self.assertNotIn("km/h", risk.message)
 
 
 if __name__ == "__main__":

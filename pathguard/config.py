@@ -133,6 +133,10 @@ class RiskConfig:
     expected_speed_kmh: float = 45.0
     speeding_watch_ratio: float = 1.2
     speeding_warn_ratio: float = 1.5
+    # A measured speed this many times the road's expected speed is a tracking
+    # error, not a vehicle: the track is dropped from every speed-derived
+    # signal and shows no number rather than a wrong one.
+    speed_ceiling_ratio: float = 2.0
     wrong_way_offset_m: float = 25.0
     wrong_way_danger_m: float = 40.0
     drift_within_m: float = 40.0
@@ -149,17 +153,25 @@ class RiskConfig:
             raise ConfigError("risk thresholds must satisfy 0 < danger_s <= warn_s <= watch_s")
         if self.max_gap_m <= 0:
             raise ConfigError("risk.max_gap_m must be positive")
+        if self.speed_ceiling_ratio <= 1.0:
+            raise ConfigError("risk.speed_ceiling_ratio must be above 1")
 
 
 @dataclass(frozen=True)
 class UiConfig:
-    """How long an alert stays on screen after the risk itself has cleared."""
+    """How long a raised level stays on the walker's screen.
 
-    alert_hold_s: float = 6.0
+    Display only. The risk, the level transitions and the alert history are
+    untouched by this number; it exists because a warning that is on screen for
+    half a second is a warning that never happened. A higher level interrupts a
+    held one and restarts the clock.
+    """
+
+    banner_min_hold_s: float = 3.5
 
     def __post_init__(self) -> None:
-        if self.alert_hold_s < 0:
-            raise ConfigError("ui.alert_hold_s cannot be negative")
+        if self.banner_min_hold_s < 0:
+            raise ConfigError("ui.banner_min_hold_s cannot be negative")
 
 
 @dataclass(frozen=True)

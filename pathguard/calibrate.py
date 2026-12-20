@@ -104,7 +104,7 @@ def build_config(
             "route_end_m": last,
         },
         "risk": {"expected_speed_kmh": expected_speed_kmh},
-        "ui": {"alert_hold_s": 6.0},
+        "ui": {"banner_min_hold_s": 3.5},
         "feeds": [],
     }
 

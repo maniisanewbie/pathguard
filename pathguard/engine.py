@@ -23,7 +23,7 @@ from .annotate import annotate
 from .config import AppConfig, CameraConfig
 from .detection import VEHICLE_CLASS_IDS, Detector
 from .geometry import RoadAxis, in_region, station_to_latlon
-from .risk import Risk, Vehicle, assess, assess_presence, is_escalation, refresh
+from .risk import RANK, Risk, Vehicle, assess, assess_presence, is_escalation, refresh, speed_is_plausible
 from .sources import CameraSource, open_source
 from .speed import SpeedEstimator
 from .tracking import Tracker
@@ -91,8 +91,9 @@ class LiveState:
         self.cameras: Dict[str, CameraState] = {}
         self.active_camera_id: str = cfg.cameras[0].id
         self.risk = Risk()
-        self.alert_risk: Optional[Risk] = None
-        self.alert_at = 0.0
+        self.display_risk_held: Optional[Risk] = None
+        self.display_level = "clear"
+        self.display_until = 0.0
         self.frame_risk: Optional[Risk] = None
         self.alert_history: List[dict] = []
         self.handoffs: List[dict] = []
@@ -100,11 +101,16 @@ class LiveState:
 
     # -- the one view every surface reads ---------------------------------
     def display_risk(self, now: Optional[float] = None) -> Risk:
+        """What every surface shows: the live risk, or a banner still held.
+
+        Display only. The hold keeps a raised level on screen for a minimum
+        time; it changes no risk, no level transition and no alert history. A
+        walker cannot read a banner that is up for half a second, and a warning
+        nobody read is a warning that never happened.
+        """
         now = time.time() if now is None else now
-        if self.risk.actionable:
-            return self.risk
-        if self.alert_risk is not None and now - self.alert_at < self.cfg.ui.alert_hold_s:
-            return self.alert_risk
+        if self.display_risk_held is not None and now < self.display_until:
+            return self.display_risk_held
         return self.risk
 
     def active(self) -> CameraState:
@@ -121,13 +127,15 @@ class LiveState:
                 )
             else:
                 self.walker.lat = self.walker.lon = None
-            shown = self.frame_risk or self.display_risk(now)
+            shown = self.display_risk(now)
             vehicles = [
                 {
                     "id": v.track_id,
                     "station_m": round(v.station_m, 1),
                     "offset_m": round(v.offset_m, 1),
-                    "speed_kmh": None if state.mode == "presence" else round(v.speed_kmh, 0),
+                    "speed_kmh": None
+                    if state.mode == "presence" or not speed_is_plausible(v, self.cfg.risk)
+                    else round(v.speed_kmh, 0),
                     "gap_m": round(self.walker.station_m - v.station_m, 1),
                     # A vehicle going the wrong way is moving; it is not parked.
                     "moving": state.mode == "presence" or abs(v.speed_kmh) >= 7.0,
@@ -394,6 +402,34 @@ class Engine:
         self._walker_clock = source_t
         return delta
 
+    def _hold_banner(self, risk: Risk, now: float, worker: "CameraWorker", vehicles: list) -> None:
+        """Keep a raised level on screen long enough to read. Display only.
+
+        A higher level interrupts the held one and restarts the clock; a lower
+        level waits its turn rather than replacing what the walker is reading.
+        The held banner is re-read against this instant's vehicles so it never
+        quotes numbers the table beside it contradicts.
+        """
+        state = self.state
+        min_hold = self.cfg.ui.banner_min_hold_s
+        raised = risk.level != "clear"
+        if raised and (
+            state.display_level == "clear"
+            or RANK[risk.level] >= RANK[state.display_level]
+            or now >= state.display_until
+        ):
+            state.display_risk_held = risk
+            state.display_level = risk.level
+            state.display_until = now + min_hold
+        elif now < state.display_until and state.display_risk_held is not None:
+            if worker.measured:
+                state.display_risk_held = refresh(
+                    state.display_risk_held, state.walker.station_m, vehicles, self.cfg.risk
+                )
+        else:
+            state.display_risk_held = None
+            state.display_level = "clear"
+
     def score(self, dt: float, now: Optional[float] = None) -> None:
         """Advance the walker, pick the camera watching them, score the risk."""
         now = time.time() if now is None else now
@@ -421,9 +457,7 @@ class Engine:
             else:
                 risk = assess_presence(self.state.walker.station_m, vehicles, self.cfg.risk)
             self.state.risk = risk
-            if risk.actionable:
-                self.state.alert_risk = risk
-                self.state.alert_at = now
+            self._hold_banner(risk, now, worker, vehicles)
             if is_escalation(previous, risk.level):
                 self.state.alert_history.append(
                     {

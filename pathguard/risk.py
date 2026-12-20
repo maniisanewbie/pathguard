@@ -107,6 +107,19 @@ def _near(walker_station_m: float, v: Vehicle, cfg: RiskConfig) -> Optional[floa
     return gap
 
 
+def speed_is_plausible(v: Vehicle, cfg: RiskConfig) -> bool:
+    """Whether this measured speed can be true on this road.
+
+    A track whose box jumps between frames can read far above anything the road
+    carries. That is a measurement error, and the honest answer is no speed at
+    all: the ceiling comes from the road's own expected speed rather than a
+    constant, so a 30 km/h street and an 80 km/h highway each judge their own.
+    """
+    if cfg.expected_speed_kmh <= 0:
+        return True
+    return abs(v.speed_kmh) <= cfg.expected_speed_kmh * cfg.speed_ceiling_ratio
+
+
 def signals_for(
     walker_station_m: float, v: Vehicle, cfg: RiskConfig, night: bool = False
 ) -> List[Signal]:
@@ -117,16 +130,18 @@ def signals_for(
         return found
     behind = gap > 0
     kmh = v.speed_kmh
+    # Everything below that needs a speed needs a speed that can be true.
+    plausible = speed_is_plausible(v, cfg)
 
     # 1. A conflict path: it will reach the walker, and here is how long.
-    if behind and v.speed_mps > 0 and gap > cfg.min_gap_m:
+    if plausible and behind and v.speed_mps > 0 and gap > cfg.min_gap_m:
         ttc = gap / v.speed_mps
         level = classify(ttc, cfg)
         if level != "clear":
             found.append(Signal("conflict path", level, f"{round(ttc, TTC_PLACES)} s", v.track_id))
 
     # 2. Closing faster than this road expects.
-    if v.speed_mps > 0 and cfg.expected_speed_kmh > 0:
+    if plausible and v.speed_mps > 0 and cfg.expected_speed_kmh > 0:
         ratio = kmh / cfg.expected_speed_kmh
         if ratio >= cfg.speeding_warn_ratio:
             found.append(Signal("speeding", "warn", f"{kmh:.0f} km/h in a {cfg.expected_speed_kmh:.0f} zone", v.track_id))
@@ -134,12 +149,12 @@ def signals_for(
             found.append(Signal("speeding", "watch", f"{kmh:.0f} km/h in a {cfg.expected_speed_kmh:.0f} zone", v.track_id))
 
     # 3. Coming the wrong way along the road the walker is on.
-    if v.speed_mps < -(cfg.min_speed_kmh / 3.6) and abs(v.offset_m) <= cfg.wrong_way_offset_m:
+    if plausible and v.speed_mps < -(cfg.min_speed_kmh / 3.6) and abs(v.offset_m) <= cfg.wrong_way_offset_m:
         level = "danger" if abs(gap) <= cfg.wrong_way_danger_m else "warn"
         found.append(Signal("wrong way", level, f"{abs(kmh):.0f} km/h against the flow", v.track_id))
 
     # 4. Drifting towards the walker's line.
-    if abs(gap) <= cfg.drift_within_m and v.offset_mps * v.offset_m < 0:
+    if plausible and abs(gap) <= cfg.drift_within_m and v.offset_mps * v.offset_m < 0:
         if abs(v.offset_mps) >= cfg.drift_mps:
             level = "warn" if abs(gap) <= cfg.drift_within_m / 2 else "watch"
             found.append(Signal("drifting towards you", level, f"{abs(v.offset_mps):.1f} m/s sideways", v.track_id))
@@ -159,6 +174,32 @@ def signals_for(
     return found
 
 
+def _describe(v: Vehicle, gap: float, signal: Signal, cfg: Optional[RiskConfig]) -> Tuple[str, Optional[float]]:
+    """The sentence a walker reads, and the speed it may quote.
+
+    One builder for the live risk and for a held banner, so the number in the
+    sentence and the number in the signal's detail are always this instant's.
+    """
+    away = f"{abs(gap):.0f} m away"
+    detail = signal.detail.strip()
+    # A detail that no longer holds at this instant is dropped, not quoted stale.
+    tail = "" if not detail or detail == away else f" ({detail})"
+    if cfg is not None and not speed_is_plausible(v, cfg):
+        return (
+            f"Vehicle {v.track_id} {away} - {signal.name}{tail}; speed unreadable, so no countdown",
+            None,
+        )
+    # A walker needs a magnitude and a direction in words, never a minus sign.
+    direction = " against the flow" if v.speed_mps < 0 else ""
+    speed = f"{abs(v.speed_kmh):.0f} km/h{direction}"
+    if tail and tail.strip(" ()") in speed:
+        tail = ""       # the sentence already says it; do not say it twice
+    return (
+        f"Vehicle {v.track_id} at {speed}, {away} - {signal.name}{tail}",
+        round(v.speed_kmh),
+    )
+
+
 def assess(
     walker_station_m: float, vehicles: Iterable[Vehicle], cfg: RiskConfig, night: bool = False
 ) -> Risk:
@@ -176,22 +217,17 @@ def assess(
         return Risk()
 
     signal, v, gap, found = best
+    plausible = speed_is_plausible(v, cfg)
     ttc = None
-    if gap > cfg.min_gap_m and v.speed_mps > 0:
+    if plausible and gap > cfg.min_gap_m and v.speed_mps > 0:
         ttc = round(gap / v.speed_mps, TTC_PLACES)
-    detail = signal.detail
-    # A walker needs a magnitude and a direction in words, never a minus sign.
-    direction = " against the flow" if v.speed_mps < 0 else ""
-    message = (
-        f"Vehicle {v.track_id} at {abs(v.speed_kmh):.0f} km/h{direction}, {abs(gap):.0f} m away"
-        f" - {signal.name} ({detail})"
-    )
+    message, speed_kmh = _describe(v, gap, signal, cfg)
     return Risk(
         level=signal.level,
         ttc_s=ttc,
         gap_m=round(gap, GAP_PLACES),
         vehicle_id=v.track_id,
-        speed_kmh=round(v.speed_kmh),
+        speed_kmh=speed_kmh,
         message=message,
         signals=tuple(found),
     )
@@ -239,7 +275,8 @@ def assess_presence(
     )
 
 
-def refresh(risk: Risk, walker_station_m: float, vehicles: Iterable[Vehicle], night: bool = False) -> Risk:
+def refresh(risk: Risk, walker_station_m: float, vehicles: Iterable[Vehicle],
+            cfg: Optional[RiskConfig] = None, night: bool = False) -> Risk:
     """Re-read a held alert against the vehicles of this instant.
 
     A held alert must not quote numbers from six seconds ago while the table
@@ -252,25 +289,30 @@ def refresh(risk: Risk, walker_station_m: float, vehicles: Iterable[Vehicle], ni
         if v.track_id != risk.vehicle_id:
             continue
         gap = walker_station_m - v.station_m
+        plausible = True if cfg is None else speed_is_plausible(v, cfg)
         ttc = None
-        if gap > 0 and v.speed_mps > 0:
+        if plausible and gap > 0 and v.speed_mps > 0:
             ttc = round(gap / v.speed_mps, TTC_PLACES)
-        # The reason stays; the numbers in it are this instant's numbers.
+        # The reason stays; every number in it is this instant's number.
         signals = list(risk.signals)
+        message = risk.message
+        speed_kmh = risk.speed_kmh
         if signals:
-            detail = f"{ttc} s" if signals[0].name == "conflict path" and ttc is not None else signals[0].detail
-            signals[0] = Signal(signals[0].name, signals[0].level, detail, v.track_id)
-        direction = " against the flow" if v.speed_mps < 0 else ""
-        message = (
-            f"Vehicle {v.track_id} at {abs(v.speed_kmh):.0f} km/h{direction}, {abs(gap):.0f} m away"
-            f" - {risk.reason}" + (f" ({signals[0].detail})" if signals else "")
-        )
+            if cfg is not None:
+                fresh = {sig.name: sig for sig in signals_for(walker_station_m, v, cfg, night=night)}
+                # The reason stays even when the signal no longer fires; its
+                # detail is this instant's, or nothing at all.
+                held = fresh.get(signals[0].name)
+                detail = held.detail if held is not None else ""
+                signals[0] = Signal(signals[0].name, signals[0].level, detail, v.track_id)
+        reason = signals[0] if signals else Signal(risk.reason, risk.level, "", v.track_id)
+        message, speed_kmh = _describe(v, gap, reason, cfg)
         return Risk(
             level=risk.level,
             ttc_s=ttc,
             gap_m=round(gap, GAP_PLACES),
             vehicle_id=v.track_id,
-            speed_kmh=round(v.speed_kmh),
+            speed_kmh=speed_kmh,
             message=message,
             signals=tuple(signals),
         )

@@ -13,6 +13,7 @@ import numpy as np
 
 from pathguard.config import load_config
 from pathguard.detection import Detection
+from pathguard.risk import Risk
 from pathguard.engine import Engine
 from pathguard.sources import CameraSource
 
@@ -140,14 +141,24 @@ class EngineTest(unittest.TestCase):
             self.assertTrue(alert["reason"])
             self.assertNotEqual(alert["level"], "clear")
 
-    def test_the_pages_quote_the_frame_they_show(self):
+    def test_the_pages_quote_the_risk_they_show(self):
         engine = self.build()
         self.drive(engine, seconds=5.0)
         snap = engine.snapshot()
-        frame_risk = engine.state.frame_risk
-        self.assertIsNotNone(frame_risk)
-        self.assertEqual(snap["risk"]["level"], frame_risk.level)
-        self.assertEqual(snap["risk"]["gap_m"], frame_risk.gap_m)
+        shown = engine.state.display_risk()
+        self.assertEqual(snap["risk"]["level"], shown.level)
+        self.assertEqual(snap["risk"]["gap_m"], shown.gap_m)
+
+    def test_a_raised_level_stays_on_screen_long_enough_to_read(self):
+        # Display only: the banner holds, the risk itself goes on being honest.
+        engine = self.build()
+        engine.state.risk = Risk()
+        engine.state.display_risk_held = Risk(level="warn", message="held", gap_m=20.0)
+        engine.state.display_level = "warn"
+        engine.state.display_until = 100.0
+        self.assertEqual(engine.state.display_risk(now=99.0).level, "warn")
+        self.assertEqual(engine.state.risk.level, "clear")
+        self.assertEqual(engine.state.display_risk(now=101.0).level, "clear")
 
     def test_the_walker_loops_the_route(self):
         engine = self.build()

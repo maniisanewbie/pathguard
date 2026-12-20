@@ -207,6 +207,9 @@ Failing, in the order that matters:
 - **Occlusion.** A vehicle behind a bus gets no track and no warning.
 - **No plates, no identity.** Position, speed and time only.
 - **Vehicles far from the calibrated lanes** are rejected rather than scored.
+- **A speed that cannot be true is not shown.** Above twice the road's expected speed the
+  track reads as unreadable: no number, no countdown, no speeding signal. A box that jumps
+  between frames can otherwise report a number no vehicle on that road could hold.
 - **Refreshing stills cannot produce a speed.** The adapter runs; the console
   says the feed is a still.
 - **The walker's GPS is simulated** in this build. The phone page is what a real
@@ -215,6 +218,9 @@ Failing, in the order that matters:
   over one stretch of road, and the handover between them is real, but it is the
   same scene from a second crop rather than two different places. A deployment
   puts the same code on two real cameras on two stretches of the same road.
+- **The banner outlives the risk on purpose.** A raised level stays on the phone for at least
+  3.5 s so it can be read, and a higher level interrupts it. The hold is display only; the
+  risk, the level changes and the alert history underneath are unchanged.
 - **The signals are not equally solid.** Conflict path, speeding, wrong way and
   proximity are measured from the image and from the calibration. "No lights" is
   a brightness test on a dark frame, and drifting needs a lateral speed, which is

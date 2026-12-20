@@ -16,8 +16,10 @@ crossings where people walk.
 | One verdict per moment | the frame, the phone and the console all read the same held risk and the same rounded number |
 | Multi-camera | two cameras configured over the junction, the walker matched to the one covering their metre, handover recorded at 150 m |
 | Presence mode | a still camera reports distance only, with no speed and no countdown, and both pages say so |
+| Banner hold | a raised level stays on the walker's screen for at least 3.5 s; a higher level interrupts and restarts that hold. Display only, the risk itself is unchanged |
+| Speed ceiling | a speed above twice the road's expected speed is treated as unreadable: no number, no countdown, no speeding signal |
 | Calibration | `pathguard calibrate` turns a traced axis into a config; `pathguard check` refuses a config whose numbers cannot be true |
-| Tests | 92, run with `python -m unittest discover -s tests -t .` |
+| Tests | 98, run with `python -m unittest discover -s tests -t .` |
 
 ## The signals, and how solid each one is
 

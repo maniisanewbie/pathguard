@@ -151,7 +151,7 @@
     "presence_watch_m": 40.0
   },
   "ui": {
-    "alert_hold_s": 6.0
+    "banner_min_hold_s": 3.5
   },
   "feeds": [
     {
