@@ -80,9 +80,11 @@ function tabs(cams){
 async function tick(){
   try{
     const s = await (await fetch("/api/state",{cache:"no-store"})).json();
+    const w = s.walker;
     tabs(s.cameras);
-    document.getElementById("wpos").textContent = s.walker.station_m.toFixed(0)+" m along the corridor";
-    document.getElementById("wcross").textContent = s.walker.distance_to_crossing_m.toFixed(0)+" m";
+    const uncal = !!(s.camera && s.camera.uncalibrated);
+    document.getElementById("wpos").textContent = uncal ? "no metre scale (camera not calibrated)" : s.walker.station_m.toFixed(0)+" m along the corridor";
+    document.getElementById("wcross").textContent = uncal ? "no metre scale" : s.walker.distance_to_crossing_m.toFixed(0)+" m";
     document.getElementById("wlat").textContent = (s.walker.lat===null||s.walker.lon===null)
       ? "location not published" : s.walker.lat.toFixed(5)+", "+s.walker.lon.toFixed(5);
     document.getElementById("wstate").textContent = s.walker.state;
@@ -102,7 +104,9 @@ async function tick(){
       `<tr><td>#${v.id}</td><td>${v.speed_kmh===null?"—":Math.abs(v.speed_kmh)+" km/h"+(v.speed_kmh<0?" against flow":"")}</td>`+
       `<td>${v.gap_m>0?v.gap_m.toFixed(0)+" m behind":"passed"}</td>`+
       `<td>${v.offset_m===undefined?"—":v.offset_m.toFixed(0)+" m"}</td></tr>`).join("")
-      || `<tr><td colspan=4 class="small">no vehicle in view</td></tr>`;
+      || `<tr><td colspan=4 class="small">${s.risk.mode==="presence" && s.camera.kind==="still"
+            ? "no tracked vehicle: a still camera counts tracks across frames, and at this refresh rate a track rarely survives one - the frame itself may still show traffic"
+            : "no vehicle in view"}</td></tr>`;
     let note = `${s.vehicle_count} in view · ${moving.length} moving · ${s.fps} fps`;
     if(s.risk.mode==="presence" && s.camera.refresh_s) note += ` · refresh ${s.camera.refresh_s}s`;
     if(s.risk.vehicle_id!==null && !s.vehicles.some(v=>v.id===s.risk.vehicle_id)) note += ` · alert vehicle #${s.risk.vehicle_id} no longer in view`;
@@ -136,7 +140,7 @@ async function tick(){
       showing = want;
       document.getElementById("feed").src = "/stream?cam="+want;
     }
-  }catch(e){}
+  }catch(e){ if(window.console) console.error(e); }
 }
 tick(); setInterval(tick,500);
 </script></body></html>

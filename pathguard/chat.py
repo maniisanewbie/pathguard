@@ -66,6 +66,11 @@ def _camera(snapshot: Dict[str, object]) -> Dict[str, object]:
     return snapshot.get("camera") or {}
 
 
+def _uncalibrated(snapshot: Dict[str, object]) -> bool:
+    """True when the camera watching has no metre scale on our corridor."""
+    return bool(_camera(snapshot).get("uncalibrated"))
+
+
 def _vehicles(snapshot: Dict[str, object]) -> List[Dict[str, object]]:
     return list(snapshot.get("vehicles") or [])
 
@@ -106,6 +111,9 @@ def _vehicle_line(row: Dict[str, object], measured: bool = True) -> str:
 
 # -- walker ------------------------------------------------------------
 def _where(snapshot: Dict[str, object]) -> str:
+    if _uncalibrated(snapshot):
+        return ("I do not have your position in metres: the camera watching that point "
+                "is not calibrated to this route.")
     walker = _walker(snapshot)
     station = walker.get("station_m")
     state = str(walker.get("state", "walking"))
@@ -115,6 +123,9 @@ def _where(snapshot: Dict[str, object]) -> str:
 
 
 def _crossing(snapshot: Dict[str, object]) -> str:
+    if _uncalibrated(snapshot):
+        return ("I cannot say how far the crossing is: the camera watching that point "
+                "is not calibrated to this route.")
     distance = _walker(snapshot).get("distance_to_crossing_m")
     if distance is None:
         return "I do not have the distance to the crossing yet."

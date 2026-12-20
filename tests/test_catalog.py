@@ -7,12 +7,13 @@ import unittest
 import numpy as np
 
 from pathguard.catalog import Catalog, Entry, metres_between
-from pathguard.chat import WALKER, answer, facts
-from pathguard.config import load_config
+from pathguard.chat import WALKER, LlmChat, answer, facts
+from pathguard.config import ChatConfig, WhatsAppConfig, load_config
 from pathguard.detection import Detection
 from pathguard.engine import Engine
 from pathguard.geometry import station_to_latlon
 from pathguard.sources import CameraSource
+from pathguard.webhook import Webhook
 
 LAT, LON, BEARING = 22.5726, 88.3639, 90.0
 
@@ -128,12 +129,79 @@ class AdoptionTest(unittest.TestCase):
         self.assertTrue(snap["camera"]["uncalibrated"])
         self.assertIsNone(snap["camera"]["fetched_at"])
 
+    def test_a_pin_in_the_sea_is_refused_with_the_distance_to_the_nearest_camera(self):
+        engine = build([LONDON, FAR])
+        result = engine.set_shared_position(0.0, 0.0, now=1000.0)     # Gulf of Guinea
+        self.assertFalse(result["placed"], result)
+        self.assertIn("no camera covers that point", result["reason"])
+        self.assertIn("km away", result["reason"])
+        self.assertIsNone(engine.state.shared)
+        self.assertNotIn("tfl-00001.07450", engine.state.extra)
+
+    def test_a_pin_seven_thousand_km_from_every_camera_is_refused(self):
+        engine = build([LONDON])
+        result = engine.set_shared_position(-33.8688, 151.2093, now=1000.0)   # Sydney
+        self.assertFalse(result["placed"], result)
+        self.assertGreater(result["nearest_m"], 7_000_000)
+        self.assertIn("no camera covers that point", result["reason"])
+        self.assertIn("past the 2.0 km a pedestrian's pin may reach", result["reason"])
+        self.assertEqual(engine.state.active_camera_id, "CAM-1")
+
     def test_the_summary_carries_the_count_and_the_source(self):
         engine = build([LONDON, FAR])
         summary = engine.snapshot(now=1000.0)["catalog"]
         self.assertEqual(summary["count"], 2)
         self.assertEqual(summary["source"], "test source")
         self.assertEqual(len(summary["cameras"]), 2)
+
+
+class UncalibratedReplyTest(unittest.TestCase):
+    """A catalog still has no metre scale on our corridor, so the reply carries none."""
+
+    def payload(self, lat, lon):
+        return json.dumps({"entry": [{"changes": [{"value": {"messages": [{
+            "from": "918939928333", "id": "wamid.LOC", "type": "location",
+            "location": {"latitude": lat, "longitude": lon, "name": "corner", "address": ""},
+        }]}}]}]}).encode()
+
+    def hook(self, engine):
+        channel = type("C", (), {"send_text": lambda self, to, text: True, "last_error": ""})()
+        return Webhook(WhatsAppConfig(), channel=channel, chat=LlmChat(ChatConfig()),
+                       state=engine.snapshot, secret="",
+                       on_location=engine.set_shared_position)
+
+    def test_a_catalog_camera_reply_has_no_corridor_metres_or_countdown(self):
+        engine = build([LONDON])
+        out = self.hook(engine).receive(self.payload(51.5096, -0.13484), {})[1]
+        reply = out["replies"][0]["answer"]
+        self.assertNotIn("along the corridor", reply)
+        self.assertNotIn("from the crossing", reply)
+        self.assertIn("covers the road at that point, not you", reply)
+        self.assertIn("No metre reading and no countdown", reply)
+        self.assertIn("tfl-00001.07450 Piccadilly Circus", reply)
+
+    def test_an_uncalibrated_camera_that_has_no_frame_says_so_instead_of_counting(self):
+        engine = build([LONDON])
+        out = self.hook(engine).receive(self.payload(51.5096, -0.13484), {})[1]
+        reply = out["replies"][0]["answer"]
+        self.assertIn("No frame has arrived from it yet", reply)
+        self.assertNotIn("vehicles in the frame", reply)
+
+    def test_where_am_i_does_not_invent_metres_for_an_uncalibrated_camera(self):
+        engine = build([LONDON])
+        engine.set_shared_position(51.5096, -0.13484, now=1000.0)
+        snap = engine.snapshot(now=1001.0)
+        reply = answer("where am i", snap, WALKER)
+        self.assertNotIn("along the route", reply)
+        self.assertIn("not calibrated", reply)
+
+    def test_a_calibrated_pin_still_speaks_in_metres(self):
+        engine = build([LONDON])
+        lat, lon = station_to_latlon(30.0, 0.0, LAT, LON, BEARING)
+        out = self.hook(engine).receive(self.payload(lat, lon), {})[1]
+        reply = out["replies"][0]["answer"]
+        self.assertIn("30 m along the corridor", reply)
+        self.assertIn("30 m from the crossing", reply)
 
 
 class ChatCatalogTest(unittest.TestCase):

@@ -194,7 +194,8 @@
   },
   "location": {
     "max_age_s": 120.0,
-    "max_offset_m": 50.0
+    "max_offset_m": 50.0,
+    "max_catalog_m": 2000.0
   },
   "catalog": "configs/camera_catalog.json"
 }

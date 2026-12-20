@@ -160,8 +160,29 @@ class Webhook:
             name=str(event.get("name", "")), address=str(event.get("address", "")),
         ) or {}
         if not result.get("placed"):
-            return f"I could not use that location. {result.get('reason', 'no reason given')}."
+            reason = str(result.get("reason") or "no reason given")
+            return f"I could not use that location. {reason[0].upper() + reason[1:]}."
         snapshot = self._state() if callable(self._state) else {}
+        if result.get("uncalibrated"):
+            # A catalog camera has no metre scale on our corridor. Saying "50 m
+            # along the corridor" here would be a sentence about a different
+            # city, so this reply carries no metres and no countdown at all.
+            camera = snapshot.get("camera") or {}
+            name = str(result.get("camera_name") or result["camera"])
+            count = snapshot.get("vehicle_count")
+            if not camera.get("live"):
+                frame = "no frame has arrived from it yet, so I cannot count vehicles"
+            elif not count:
+                frame = "no vehicles in the frame right now"
+            elif count == 1:
+                frame = "1 vehicle in the frame"
+            else:
+                frame = f"{count} vehicles in the frame"
+            return (
+                f"{result['camera']} {name} covers the road at that point, not you. "
+                f"{frame[0].upper() + frame[1:]}. "
+                f"No metre reading and no countdown: that camera is not calibrated to this route."
+            )
         risk = snapshot.get("risk") or {}
         level = str(risk.get("level", "clear")).upper()
         sentence = str(risk.get("message") or "").strip().rstrip(".")

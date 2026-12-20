@@ -238,17 +238,23 @@ class LocationConfig:
     A shared pin replaces the simulated route while it is fresh. `max_age_s` is
     how long a pin counts as the walker's position before the route takes over
     again, and `max_offset_m` is how far off the road axis a pin may fall before
-    it is refused rather than snapped onto the corridor.
+    it is refused rather than snapped onto the corridor. `max_catalog_m` is how
+    far a pin may be from the nearest public camera in the catalog before that
+    camera is refused too: a pedestrian's pin picks a camera they could be
+    standing at, not the nearest one on the planet.
     """
 
     max_age_s: float = 120.0
     max_offset_m: float = 50.0
+    max_catalog_m: float = 2000.0
 
     def __post_init__(self) -> None:
         if self.max_age_s <= 0:
             raise ConfigError("location.max_age_s must be positive")
         if self.max_offset_m <= 0:
             raise ConfigError("location.max_offset_m must be positive")
+        if self.max_catalog_m <= 0:
+            raise ConfigError("location.max_catalog_m must be positive")
 
 
 @dataclass(frozen=True)

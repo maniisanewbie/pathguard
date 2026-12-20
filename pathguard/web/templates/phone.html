@@ -74,7 +74,8 @@ async function tick(){
     const r=await fetch("/api/state",{cache:"no-store"}); const s=await r.json();
     const w=s.walker, risk=s.risk;
     document.getElementById("gps").textContent = (w.lat===null||w.lon===null) ? "location not published" : w.lat.toFixed(5)+", "+w.lon.toFixed(5);
-    document.getElementById("where").textContent = w.station_m.toFixed(0)+" m along the street";
+    const uncal = !!(s.camera && s.camera.uncalibrated);
+    document.getElementById("where").textContent = uncal ? "no metre scale here" : w.station_m.toFixed(0)+" m along the street";
     const ps = document.getElementById("psource");
     if(w.position_source==="shared" && w.shared){
       ps.textContent = `shared location, ${w.shared.age_s}s old` + (w.shared.fresh?"":" - stale, using the route");
@@ -83,7 +84,7 @@ async function tick(){
       ps.textContent = "simulated route";
       ps.style.color = "var(--dim)";
     }
-    document.getElementById("crossing").textContent = w.distance_to_crossing_m.toFixed(0)+" m";
+    document.getElementById("crossing").textContent = uncal ? "—" : w.distance_to_crossing_m.toFixed(0)+" m";
     document.getElementById("cam").textContent = s.camera.name;
     document.getElementById("feed").textContent = s.camera.source_kind === "file" ? "recorded clip" : s.camera.source_kind;
     document.getElementById("mode").textContent = (s.risk.mode === "presence" ? "presence only, no speed" : "measured")

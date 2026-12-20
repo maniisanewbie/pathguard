@@ -541,7 +541,9 @@ class Engine:
         axis the pin is nearest to wins, as long as the pin is within
         `location.max_offset_m` of that axis and inside the stretch that camera
         covers. If the winner has produced no frames, that is reported: nothing
-        falls back to another camera pretending to watch the same point.
+        falls back to another camera pretending to watch the same point. A pin
+        that is near no configured axis falls to the public catalog, and there
+        only to a camera within `location.max_catalog_m` of it.
         """
         now = time.time() if now is None else now
         with self.state.lock:
@@ -560,8 +562,23 @@ class Engine:
                     best = (score, cam, station, offset, inside)
             if best is None:
                 found = self.catalog.nearest(lat, lon)
+                limit = self.cfg.location.max_catalog_m
                 if found is not None:
                     entry, distance = found
+                    if distance > limit:
+                        # The catalog has no edge of its own, so a pin anywhere on
+                        # earth would find a camera. A pedestrian's pin only picks
+                        # a camera they could plausibly be standing at.
+                        return {
+                            "placed": False,
+                            "nearest_camera": entry.id,
+                            "nearest_m": round(distance, 1),
+                            "reason": f"no camera covers that point: it is more than "
+                                      f"{self.cfg.location.max_offset_m:.0f} m from every road axis here, "
+                                      f"and the nearest public camera, {entry.id} {entry.name}, is "
+                                      f"{distance / 1000:.1f} km away, past the "
+                                      f"{limit / 1000:.1f} km a pedestrian's pin may reach",
+                        }
                     state = self.adopt(entry)
                     if state is None:
                         return {"placed": False,
@@ -578,7 +595,8 @@ class Engine:
                                          "offset_m": 0.0, "t": now, "camera": entry.id,
                                          "name": name, "address": address}
                     return {
-                        "placed": True, "camera": entry.id, "catalog": True, "in_view": False,
+                        "placed": True, "camera": entry.id, "camera_name": entry.name,
+                        "catalog": True, "in_view": False, "uncalibrated": True,
                         "station_m": round(self.state.walker.station_m, 1),
                         "distance_to_crossing_m": round(self.state.walker.distance_to_crossing_m, 1),
                         "offset_m": 0.0,
