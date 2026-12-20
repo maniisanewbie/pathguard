@@ -18,7 +18,7 @@ from .annotate import annotate
 from .config import AppConfig
 from .detection import VEHICLE_CLASS_IDS, Detector
 from .geometry import RoadAxis, in_region, station_to_latlon
-from .risk import Risk, Vehicle, assess, is_escalation
+from .risk import Risk, Vehicle, assess, is_escalation, refresh
 from .sources import CameraSource, open_source
 from .speed import SpeedEstimator
 from .tracking import Tracker
@@ -114,7 +114,7 @@ class LiveState:
                 for v in self.vehicles.values()
             ]
             vehicles.sort(key=lambda v: (v["gap_m"] < 0, abs(v["gap_m"])))
-            shown = self.display_risk(now)
+            shown = refresh(self.display_risk(now), self.walker.station_m, self.vehicles.values())
             risk = {
                 "level": shown.level,
                 "held": shown.level != self.risk.level,
@@ -220,6 +220,8 @@ class Engine:
 
     def _process(self, frame: np.ndarray, t: float) -> None:
         cam = self.cfg.camera
+        if cam.trim_bottom:
+            frame = frame[: frame.shape[0] - cam.trim_bottom]
         x, y, w, h = cam.roi
         dets = self.detector.detect(frame[y : y + h, x : x + w])
         for d in dets:
@@ -258,7 +260,7 @@ class Engine:
             self.state.updated_at = now
             walker_station = self.state.walker.station_m
             vehicles = list(self.state.vehicles.values())
-            risk = self.state.display_risk(now)
+            risk = refresh(self.state.display_risk(now), walker_station, vehicles)
 
         drawn = annotate(
             frame, cam, self.road, walker_station,

@@ -22,15 +22,9 @@
       450,
       255
     ],
-    "mask": [
-      [
-        0,
-        690,
-        340,
-        30
-      ]
-    ],
-    "note": "recorded 11 Sep 2017"
+    "mask": [],
+    "note": "recorded 11 Sep 2017",
+    "trim_bottom": 34
   },
   "detector": {
     "model": "models/yolox.onnx",

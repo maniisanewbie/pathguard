@@ -106,6 +106,34 @@ def assess(walker_station_m: float, vehicles: Iterable[Vehicle], cfg: RiskConfig
     )
 
 
+def refresh(risk: Risk, walker_station_m: float, vehicles: Iterable[Vehicle]) -> Risk:
+    """Re-read a risk against the vehicles of this instant.
+
+    A held alert must not quote numbers from six seconds ago while the table
+    beside it shows now. When the vehicle is still in view and still behind the
+    walker, the numbers come from it; when it has gone, the alert keeps the
+    numbers it was raised with and says so.
+    """
+    if risk.vehicle_id is None:
+        return risk
+    for v in vehicles:
+        if v.track_id != risk.vehicle_id:
+            continue
+        gap = walker_station_m - v.station_m
+        if gap <= 0 or v.speed_mps <= 0:
+            return risk
+        ttc = gap / v.speed_mps
+        return Risk(
+            level=risk.level,
+            ttc_s=ttc,
+            gap_m=gap,
+            vehicle_id=v.track_id,
+            speed_kmh=v.speed_kmh,
+            message=f"Vehicle {v.track_id} at {v.speed_kmh:.0f} km/h, {gap:.0f} m behind",
+        )
+    return risk
+
+
 def is_escalation(previous_level: str, level: str) -> bool:
     """True when an alert should be raised: a new non-clear level."""
     return level != "clear" and level != previous_level

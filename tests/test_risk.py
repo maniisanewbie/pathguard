@@ -2,7 +2,7 @@
 import unittest
 
 from pathguard.config import RiskConfig
-from pathguard.risk import Vehicle, assess, candidates, classify, is_escalation
+from pathguard.risk import Risk, Vehicle, assess, candidates, classify, is_escalation, refresh
 
 
 def vehicle(track_id=1, station=0.0, offset=0.0, speed_mps=10.0):
@@ -74,6 +74,25 @@ class AssessTest(unittest.TestCase):
             self.cfg,
         )
         self.assertEqual([v.track_id for _, _, v in found], [2, 1])
+
+
+class RefreshTest(unittest.TestCase):
+    def test_the_numbers_follow_the_vehicle_in_view(self):
+        risk = Risk(level="danger", ttc_s=3.0, gap_m=26.0, vehicle_id=17, speed_kmh=35.0, message="raised")
+        out = refresh(risk, 100.0, [vehicle(17, station=83.0, speed_mps=31.0 / 3.6)])
+        self.assertAlmostEqual(out.gap_m, 17.0, places=1)
+        self.assertAlmostEqual(out.speed_kmh, 31.0, places=1)
+        self.assertAlmostEqual(out.ttc_s, 17.0 / (31.0 / 3.6), places=2)
+        self.assertEqual(out.level, "danger")
+
+    def test_a_vehicle_that_has_gone_keeps_the_numbers_it_was_raised_with(self):
+        risk = Risk(level="danger", ttc_s=2.0, gap_m=20.0, vehicle_id=17, speed_kmh=35.0, message="raised")
+        self.assertEqual(refresh(risk, 100.0, []), risk)
+
+    def test_a_vehicle_now_ahead_is_not_quoted_as_approaching(self):
+        risk = Risk(level="danger", ttc_s=2.0, gap_m=20.0, vehicle_id=17, speed_kmh=35.0, message="raised")
+        out = refresh(risk, 100.0, [vehicle(17, station=110.0)])
+        self.assertEqual(out.gap_m, 20.0)
 
 
 class EscalationTest(unittest.TestCase):

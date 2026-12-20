@@ -158,6 +158,7 @@ class CameraConfig:
     crop: Tuple[int, int, int, int]
     detect_roi: Optional[Tuple[int, int, int, int]] = None
     mask: Tuple[Tuple[int, int, int, int], ...] = ()
+    trim_bottom: int = 0
     note: str = ""
 
     @property
@@ -228,6 +229,7 @@ def load_config(path: str) -> AppConfig:
         crop=_region(_need(cam_raw, "crop", "camera"), "camera.crop"),
         detect_roi=_region(cam_raw["detect_roi"], "camera.detect_roi") if cam_raw.get("detect_roi") else None,
         mask=tuple(_region(m, "camera.mask") for m in cam_raw.get("mask", ())),
+        trim_bottom=int(cam_raw.get("trim_bottom", 0)),
         note=str(cam_raw.get("note", "")),
     )
 

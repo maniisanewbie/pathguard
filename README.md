@@ -195,7 +195,7 @@ pathguard/
   web/             the phone page, the console, the JSON and MJPEG endpoints
 configs/demo.json  camera, road calibration, walker, thresholds, feeds
 scripts/           model and footage download
-tests/             55 tests: geometry, speed, tracking, risk, config, sources, engine
+tests/             58 tests: geometry, speed, tracking, risk, config, sources, engine
 docs/              sources.md, results.md, screenshots
 ```
 
