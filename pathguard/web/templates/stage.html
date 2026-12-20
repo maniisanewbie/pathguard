@@ -127,10 +127,15 @@ async function tick() {
     $("estmode").textContent = cam.speed_is_estimate ? "speeds are estimates, not measurements" : "speeds measured";
     $("estmode").style.display = cam.speed_is_estimate ? "" : "none";
     const level = risk.level || "clear";
-    $("headline").className = "headline " + level;
-    $("headline").textContent = level === "clear" ? "CLEAR" : level.toUpperCase();
-    $("sentence").textContent = risk.message || "";
     const vs = s.vehicles || [];
+    // A held alert is about a vehicle that may already have left the frame. Say
+    // so in both places, or the alert and the tile contradict each other.
+    const gone = risk.held && risk.vehicle_id !== null &&
+                 !vs.some(v => v.id === risk.vehicle_id);
+    $("headline").className = "headline " + level;
+    $("headline").textContent = level === "clear" ? "CLEAR"
+      : (gone ? "LAST ALERT · " + level.toUpperCase() : level.toUpperCase());
+    $("sentence").textContent = (gone ? "Last alert: " : "") + (risk.message || "");
     const recent = (s.alerts || []).filter(a => (Date.now()/1000 - a.t) < 15);
     $("vcount").textContent = vs.length ? vs.length
       : (recent.length ? "none in frame now (last alert " + Math.round(Date.now()/1000 - recent[recent.length-1].t) + "s ago)"
