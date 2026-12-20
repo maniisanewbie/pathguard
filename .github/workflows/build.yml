@@ -1,0 +1,39 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Run the suite
+        run: python -m unittest discover -s tests -t .
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Log in to GitHub Container Registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Build and push
+        run: |
+          TAG="${GITHUB_SHA::7}"
+          docker build -t "ghcr.io/maniisanewbie/roadsafe:${TAG}" -t "ghcr.io/maniisanewbie/roadsafe:latest" .
+          docker push "ghcr.io/maniisanewbie/roadsafe:${TAG}"
+          docker push "ghcr.io/maniisanewbie/roadsafe:latest"
