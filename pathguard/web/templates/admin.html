@@ -72,18 +72,18 @@ h1{margin:0 0 4px;font-size:26px;font-weight:700;letter-spacing:-.015em}
 .sub{margin:0 0 20px;color:var(--dim);font-size:13px}
 
 /* ---- KPI cards ---- */
-.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
 @media (max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;
-  display:flex;align-items:center;gap:14px;min-width:0}
-.kpi .tile{width:42px;height:42px;border-radius:11px;display:grid;place-items:center;flex:0 0 auto;
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;
+  display:flex;align-items:center;gap:11px;min-width:0}
+.kpi .tile{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;flex:0 0 auto;
   border:1px solid rgba(34,211,238,.30);background:rgba(34,211,238,.10);color:var(--accent)}
 .kpi .tile.warn{border-color:rgba(245,158,11,.32);background:rgba(245,158,11,.10);color:var(--warn)}
 .kpi .tile.danger{border-color:rgba(239,68,68,.32);background:rgba(239,68,68,.10);color:var(--danger)}
 .kpi .tile.ok{border-color:rgba(52,211,153,.32);background:rgba(52,211,153,.10);color:var(--ok)}
-.kpi .n{font-size:24px;font-weight:700;line-height:1.1;letter-spacing:-.01em;
+.kpi .n{font-size:20px;font-weight:700;line-height:1.15;letter-spacing:-.01em;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kpi .l{font-size:11.5px;color:var(--dim);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .l{font-size:10.5px;color:var(--faint);margin-top:1px;text-transform:uppercase;letter-spacing:.07em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:620px){.kpi{padding:13px}.kpi .n{font-size:20px}.kpi .tile{width:36px;height:36px}}
 
 /* ---- cards ---- */
@@ -97,17 +97,29 @@ h1{margin:0 0 4px;font-size:26px;font-weight:700;letter-spacing:-.015em}
 @media (max-width:1000px){.grid2{grid-template-columns:1fr}}
 
 /* camera tiles */
-.cams{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;padding:16px}
+.cams{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;padding:16px}
 .cam .none{display:grid;place-items:center;aspect-ratio:4/3;background:
   repeating-linear-gradient(135deg,#0c1523,#0c1523 10px,#0e1826 10px,#0e1826 20px);
   color:var(--faint);font-size:11px;text-align:center;padding:12px;
   border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.cam{background:var(--card2);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cam{background:var(--card2);border:1px solid var(--line);border-radius:12px;overflow:hidden;position:relative}
+.cam.on{border-color:rgba(34,211,238,.45);box-shadow:0 0 0 1px rgba(34,211,238,.18) inset}
+.cam .shot{position:relative;background:#000}
+.cam .shot .live{position:absolute;top:9px;left:9px;z-index:2}
+.cam .over{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:8px;
+  padding:7px 10px;background:linear-gradient(180deg,rgba(6,11,20,0),rgba(6,11,20,.92) 40%);
+  font-size:10.5px;color:var(--dim)}
+.cam .over b{color:var(--text);font-weight:600;font-size:11px;white-space:nowrap}
+.cam .over span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.cam .over .m{margin-left:auto;font-family:var(--mono);color:var(--text);white-space:nowrap}
+.cam.idle{opacity:.9}
+.cam.idle .shot{filter:saturate(.5)}
 .cam .head{display:flex;align-items:center;gap:8px;padding:10px 12px;font-size:12px}
 .cam .head b{font-size:12px;letter-spacing:.04em}
 .cam .head .tag{margin-left:auto;font-size:9.5px;font-weight:700;letter-spacing:.1em;
   padding:3px 7px;border-radius:5px;border:1px solid var(--line2);color:var(--dim)}
-.cam .live{color:var(--danger);border-color:rgba(239,68,68,.4);background:rgba(239,68,68,.10)}
+.cam .live{color:var(--danger);border-color:rgba(239,68,68,.45);background:rgba(20,6,8,.75);
+  backdrop-filter:blur(2px)}
 .cam .on{color:var(--ok);border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.10)}
 .cam img{display:block;width:100%;height:auto;background:#000;border-top:1px solid var(--line);
   border-bottom:1px solid var(--line)}
@@ -118,8 +130,13 @@ h1{margin:0 0 4px;font-size:26px;font-weight:700;letter-spacing:-.015em}
 /* tables */
 table{width:100%;border-collapse:collapse}
 th,td{text-align:left;padding:10px 16px;border-bottom:1px solid rgba(30,43,64,.7);font-size:13px}
-th{font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);
-  background:var(--card2)}
+th{font-size:9.5px;font-weight:600;letter-spacing:.11em;text-transform:uppercase;color:var(--faint);
+  background:var(--card2);border-bottom:1px solid var(--line);padding-top:8px;padding-bottom:8px}
+tbody tr:hover td{background:rgba(255,255,255,.018)}
+.lvlcell{display:inline-flex;align-items:center;gap:7px;font-size:12px}
+.lvlcell i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.lvlcell.clear{color:var(--ok)}.lvlcell.watch{color:var(--watch)}
+.lvlcell.warn{color:var(--warn)}.lvlcell.danger{color:var(--danger)}
 tr:last-child td{border-bottom:0}
 td.num,th.num{text-align:right}
 .dim{color:var(--dim)}
@@ -147,7 +164,10 @@ td.num,th.num{text-align:right}
 .risk.clear .lvl{color:var(--ok)}.risk.watch .lvl{color:var(--watch)}
 .risk.warn .lvl{color:var(--warn)}.risk.danger .lvl{color:var(--danger)}
 .risk .msg{color:var(--dim);font-size:13px}
-.note{padding:12px 16px;color:var(--faint);font-size:12px;line-height:1.6;border-top:1px solid var(--line)}
+.note{padding:11px 16px;color:var(--faint);font-size:11.5px;line-height:1.55;border-top:1px solid var(--line)}
+.strip{display:flex;align-items:center;gap:10px;margin-bottom:14px;padding:10px 13px;border-radius:10px;
+  font-size:12px;color:#f0d9a8;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.28)}
+.strip b{color:#f6c453;font-weight:600}
 @media (max-width:620px){th,td{padding:9px 12px}.hide-sm{display:none}}
 </style>
 </head>
@@ -212,7 +232,8 @@ td.num,th.num{text-align:right}
       </section>
 
       <section class="card" id="live">
-        <header><h2>Live</h2><span class="hint" id="livehint"></span></header>
+        <header><h2>Live</h2><span class="hint" id="livehint"></span>
+          <span class="right"><span class="pill ok">moving</span><span class="pill">stopped</span></span></header>
         <div class="risk clear" id="risk"><span class="lvl" id="rlvl">clear</span>
           <span class="msg" id="rmsg">reading the state…</span></div>
         <table>
@@ -326,24 +347,22 @@ function tick(){
     });
     $("watching").textContent = watching ? "watching "+watching : "none watching";
     $("camhint").textContent = `${rows.length} in catalog · ${(s.cameras||[]).length} adopted`;
-    $("camcards").innerHTML = rows.length ? rows.map(c=>`
-      <div class="cam">
-        <div class="head">
-          <b>${c.id}</b>
-          <span class="tag ${c.active?"on":""}">${c.active?"WATCHING":"AVAILABLE"}</span>
+    $("camcards").innerHTML = rows.length ? rows.map(c=>{
+      const health = c.active
+        ? `${c.fps===null||c.fps===undefined?NA:c.fps+" fps"} · ${c.age===null||c.age===undefined?NA:c.age+" s"} · ${c.kind || NA}`
+        : "idle · not read";
+      return `<div class="cam ${c.active?"on":"idle"}">
+        <div class="shot">
+          <span class="tag ${c.active?"live":""}" style="position:absolute;top:9px;left:9px;z-index:2">${c.active?"● LIVE":"IDLE"}</span>
+          ${c.active ? `<img src="/stream" alt="the camera being watched">`
+            : `<div class="none">idle · not adopted</div>`}
+          <div class="over"><b>${c.id}</b><span>${c.name || ""}</span><span class="m">${health}</span></div>
         </div>
-        ${c.active ? `<img src="/stream" alt="the camera being watched">`
-          : `<div class="none">no preview: this camera is not adopted, so nothing is being read from it</div>`}
         <div class="body">
-          <span>${c.name || ""}</span>
-          <span class="n">${(c.fps===null||c.fps===undefined) && (c.age===null||c.age===undefined)
-            ? NA : `${c.fps===null||c.fps===undefined?NA:c.fps+" fps"} · ${c.age===null||c.age===undefined?NA:c.age+" s"}`}</span>
-        </div>
-        <div class="body" style="border-top:1px solid var(--line);padding-top:8px">
-          <span class="dim">${c.kind || NA}</span>
+          <span>${c.kind || NA}</span>
           <span class="n">${pill(c.status, c.active?"ok":"")}</span>
         </div>
-      </div>`).join("") : `<div class="empty">no camera in the catalog</div>`;
+      </div>`;}).join("") : `<div class="empty">no camera in the catalog</div>`;
 
     // live
     $("livehint").textContent = `${vs.length} in view · ${s.fps!==undefined?s.fps+" fps":"fps "+NA}`;
@@ -352,7 +371,8 @@ function tick(){
     $("rlvl").textContent = lvl;
     $("rmsg").textContent = risk.message || NA;
     $("vehrows").innerHTML = vs.length ? vs.map(v=>`
-      <tr><td>${v.type||NA}</td><td class="mono">#${v.id}</td>
+      <tr><td><span class="lvlcell ${v.moving?"clear":""}" style="${v.moving?"":"color:var(--faint)"}"><i></i>${v.type||NA}</span></td>
+      <td class="mono dim">#${v.id}</td>
       <td class="num mono">${speed(v.speed_kmh)}</td>
       <td class="num mono hide-sm">${v.gap_m===null||v.gap_m===undefined?NA:Math.round(v.gap_m)+" m"}</td></tr>`
     ).join("") : `<tr><td colspan="4" class="empty">no vehicle in view right now</td></tr>`;
@@ -361,7 +381,7 @@ function tick(){
     const alerts = (s.alerts||[]).slice().sort((a,b)=>(b.t||0)-(a.t||0));
     $("alrows").innerHTML = alerts.length ? alerts.map(a=>{
       const lv = String(a.level||"").toLowerCase();
-      return `<tr><td class="mono">${clock(a.t)}</td><td>${pill(lv,lv)}</td>
+      return `<tr><td class="mono dim">${clock(a.t)}</td><td><span class="lvlcell ${lv}"><i></i>${lv}</span></td>
         <td class="dim mono hide-sm">${a.camera||NA}</td>
         <td class="num mono">${a.vehicle===null||a.vehicle===undefined?NA:"#"+a.vehicle}</td>
         <td class="dim">${a.reason||a.message||NA}</td></tr>`;
