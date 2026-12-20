@@ -133,6 +133,22 @@ class RiskConfig:
 
 
 @dataclass(frozen=True)
+class UiConfig:
+    """How long an alert stays on screen after the risk itself has cleared.
+
+    A warning that flashes for 300 ms is useless to someone looking up from the
+    road, and a frame drawn at a clear instant beside a panel that says danger
+    is two verdicts in one picture. One hold, applied once, in the state.
+    """
+
+    alert_hold_s: float = 6.0
+
+    def __post_init__(self) -> None:
+        if self.alert_hold_s < 0:
+            raise ConfigError("ui.alert_hold_s cannot be negative")
+
+
+@dataclass(frozen=True)
 class CameraConfig:
     id: str
     name: str
@@ -141,6 +157,8 @@ class CameraConfig:
     source: SourceSpec
     crop: Tuple[int, int, int, int]
     detect_roi: Optional[Tuple[int, int, int, int]] = None
+    mask: Tuple[Tuple[int, int, int, int], ...] = ()
+    note: str = ""
 
     @property
     def roi(self) -> Tuple[int, int, int, int]:
@@ -154,6 +172,7 @@ class AppConfig:
     road: RoadConfig
     walker: WalkerConfig
     risk: RiskConfig
+    ui: UiConfig = UiConfig()
     feeds: Tuple[Dict[str, Any], ...] = ()
     path: str = ""
 
@@ -208,6 +227,8 @@ def load_config(path: str) -> AppConfig:
         source=source,
         crop=_region(_need(cam_raw, "crop", "camera"), "camera.crop"),
         detect_roi=_region(cam_raw["detect_roi"], "camera.detect_roi") if cam_raw.get("detect_roi") else None,
+        mask=tuple(_region(m, "camera.mask") for m in cam_raw.get("mask", ())),
+        note=str(cam_raw.get("note", "")),
     )
 
     det_raw = raw.get("detector", {})
@@ -231,6 +252,7 @@ def load_config(path: str) -> AppConfig:
 
     walker = WalkerConfig(**{k: float(v) for k, v in raw.get("walker", {}).items()})
     risk = RiskConfig(**{k: float(v) for k, v in raw.get("risk", {}).items()})
+    ui = UiConfig(**{k: float(v) for k, v in raw.get("ui", {}).items()})
 
     return AppConfig(
         camera=camera,
@@ -238,6 +260,7 @@ def load_config(path: str) -> AppConfig:
         road=road,
         walker=walker,
         risk=risk,
+        ui=ui,
         feeds=tuple(raw.get("feeds", ())),
         path=os.path.abspath(path),
     )

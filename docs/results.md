@@ -11,6 +11,7 @@ Measured on a laptop CPU (no GPU), footage `150th Ave NE at Eastgate`,
 | Speed | within about 10% of the true speed for vehicles near the calibrated lanes; the unit test pins a known 10 m/s track to 10 m/s +- 1.5 |
 | Warning lead time | 3.0-4.1 s between the alert on the phone and the vehicle reaching the walker |
 | Escalation | clear -> watch -> warn -> danger, logged once per level change, never logged on recovery |
+| One verdict per moment | the frame, the phone and the console all read the same held risk, so they cannot disagree |
 | Tests | 55, run with `python -m unittest discover -s tests -t .` |
 
 ## What fails, and what it means

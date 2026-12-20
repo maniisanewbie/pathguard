@@ -67,7 +67,6 @@ function beep(level){
   g.gain.exponentialRampToValueAtTime(0.0001,t+0.5);
   o.start(t); o.stop(t+0.55);
 }
-let lastAlert=null;
 async function tick(){
   try{
     const r=await fetch("/api/state",{cache:"no-store"}); const s=await r.json();
@@ -79,16 +78,7 @@ async function tick(){
     document.getElementById("feed").textContent = s.camera.source_kind === "file" ? "recorded clip" : s.camera.source_kind;
     document.getElementById("feed").textContent = s.camera.source_kind === "file" ? "recorded clip" : s.camera.source_kind;
     document.getElementById("veh").textContent = s.vehicles.length;
-    if(risk.level!=="clear"){ lastAlert={level:risk.level,msg:risk.message,ttc:risk.ttc_s,at:Date.now()}; }
-    // A page opened mid-alert still shows it: seed from the server's own log.
-    if(!lastAlert && s.alerts && s.alerts.length){
-      const a=s.alerts[s.alerts.length-1], t=a.t*1000;
-      if(Date.now()-t < 8000){ lastAlert={level:a.level,msg:`Vehicle ${a.vehicle} at ${a.speed_kmh} km/h`,ttc:a.ttc_s,at:t}; }
-    }
-    let level=risk.level, msg=risk.message, ttc=risk.ttc_s;
-    if(risk.level==="clear" && lastAlert && Date.now()-lastAlert.at<6000){
-      level=lastAlert.level; msg=lastAlert.msg; ttc=lastAlert.ttc;
-    }
+    const level=risk.level, msg=risk.message, ttc=risk.ttc_s;
     const hero=document.getElementById("hero");
     hero.className="hero "+level;
     document.getElementById("state").textContent =

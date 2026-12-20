@@ -68,6 +68,8 @@ class LiveState:
         )
         self.vehicles: Dict[int, Vehicle] = {}
         self.risk = Risk()
+        self.alert_risk: Optional[Risk] = None
+        self.alert_at = 0.0
         self.frame_jpeg: Optional[bytes] = None
         self.alert_history: List[dict] = []
         self.updated_at = time.time()
@@ -75,6 +77,19 @@ class LiveState:
         self.frames = 0
         self.source_kind = cfg.camera.source.kind
         self.source_label = ""
+
+    def display_risk(self, now: Optional[float] = None) -> Risk:
+        """What every surface shows: the live risk, or the alert still being held.
+
+        The frame, the phone and the console all read this, so they cannot
+        contradict each other.
+        """
+        now = time.time() if now is None else now
+        if self.risk.actionable:
+            return self.risk
+        if self.alert_risk is not None and now - self.alert_at < self.cfg.ui.alert_hold_s:
+            return self.alert_risk
+        return self.risk
 
     def snapshot(self) -> dict:
         with self.lock:
@@ -99,13 +114,16 @@ class LiveState:
                 for v in self.vehicles.values()
             ]
             vehicles.sort(key=lambda v: (v["gap_m"] < 0, abs(v["gap_m"])))
+            shown = self.display_risk(now)
             risk = {
-                "level": self.risk.level,
-                "ttc_s": None if self.risk.ttc_s is None else round(self.risk.ttc_s, 1),
-                "gap_m": None if self.risk.gap_m is None else round(self.risk.gap_m, 1),
-                "vehicle_id": self.risk.vehicle_id,
-                "speed_kmh": None if self.risk.speed_kmh is None else round(self.risk.speed_kmh, 0),
-                "message": self.risk.message,
+                "level": shown.level,
+                "held": shown.level != self.risk.level,
+                "ttc_s": None if shown.ttc_s is None else round(shown.ttc_s, 1),
+                "gap_m": None if shown.gap_m is None else round(shown.gap_m, 1),
+                "vehicle_id": shown.vehicle_id,
+                "speed_kmh": None if shown.speed_kmh is None else round(shown.speed_kmh, 0),
+                "message": shown.message,
+                "live_level": self.risk.level,
                 "age_s": round(now - self.updated_at, 1),
             }
             return {
@@ -240,7 +258,7 @@ class Engine:
             self.state.updated_at = now
             walker_station = self.state.walker.station_m
             vehicles = list(self.state.vehicles.values())
-            risk = self.state.risk
+            risk = self.state.display_risk(now)
 
         drawn = annotate(
             frame, cam, self.road, walker_station,
@@ -256,6 +274,9 @@ class Engine:
         previous = self.state.risk.level
         risk = assess(self.state.walker.station_m, self.state.vehicles.values(), self.cfg.risk)
         self.state.risk = risk
+        if risk.actionable:
+            self.state.alert_risk = risk
+            self.state.alert_at = now
         if is_escalation(previous, risk.level):
             self.state.alert_history.append(
                 {

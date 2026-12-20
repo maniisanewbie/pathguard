@@ -49,6 +49,11 @@ def annotate(
     h, w = img.shape[:2]
     roi = camera.roi
 
+    # Burned-in overlays from the source are covered rather than pretended away:
+    # what is behind them is the camera's own timestamp, and ours says the same.
+    for mx, my, mw, mh in camera.mask:
+        cv2.rectangle(img, (mx, my), (mx + mw, my + mh), (14, 18, 24), -1)
+
     # The detection region: everything outside it is not measured.
     cv2.rectangle(img, (roi[0], roi[1]), (roi[0] + roi[2], roi[1] + roi[3]), (70, 80, 90), 1)
 
@@ -89,8 +94,11 @@ def annotate(
     cv2.rectangle(strip, (0, 0), (w, 34), (14, 18, 24), -1)
     img = cv2.addWeighted(strip, 0.85, img, 0.15, 0)
     colour = LEVEL_COLOURS.get(risk.level, GREY)
+    caption = f"{camera.id} {camera.name}  |  {source_kind}"
+    if camera.note:
+        caption += f"  |  {camera.note}"
     cv2.putText(
-        img, f"{camera.id} {camera.name}  |  {source_kind}",
+        img, caption,
         (12, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.45, GREY, 1, cv2.LINE_AA,
     )
     head = risk.level.upper()

@@ -21,7 +21,16 @@
       45,
       450,
       255
-    ]
+    ],
+    "mask": [
+      [
+        0,
+        690,
+        340,
+        30
+      ]
+    ],
+    "note": "recorded 11 Sep 2017"
   },
   "detector": {
     "model": "models/yolox.onnx",
@@ -129,5 +138,8 @@
       "terms": "Digitraffic open data, CC BY 4.0.",
       "terms_url": "https://www.digitraffic.fi/en/road-traffic/"
     }
-  ]
+  ],
+  "ui": {
+    "alert_hold_s": 6.0
+  }
 }
