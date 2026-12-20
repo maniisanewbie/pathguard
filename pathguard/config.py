@@ -56,8 +56,14 @@ class SourceSpec:
     start_s: float = 0.0
     target_fps: float = 6.0
     poll_s: float = 2.0
+    # A capture of a stalling live stream can run a few percent fast: the frames
+    # are real, the container clock is not. This puts the timeline back on real
+    # seconds, so a speed measured from it is not quietly low.
+    timebase_scale: float = 1.0
 
     def __post_init__(self) -> None:
+        if self.timebase_scale <= 0:
+            raise ConfigError("timebase_scale must be positive")
         if self.kind not in ("file", "stream", "still", "recording"):
             raise ConfigError(
                 f"source kind must be file, stream, still or recording, not '{self.kind}'")
@@ -384,6 +390,7 @@ def _source(raw: Any, where: str, root: str) -> SourceSpec:
         start_s=float(raw.get("start_s", 0.0)),
         target_fps=float(raw.get("target_fps", 6.0)),
         poll_s=float(raw.get("poll_s", 2.0)),
+        timebase_scale=float(raw.get("timebase_scale", 1.0)),
     )
     if spec.kind == "file" and not os.path.isabs(spec.path):
         spec = SourceSpec(
@@ -393,6 +400,7 @@ def _source(raw: Any, where: str, root: str) -> SourceSpec:
             start_s=spec.start_s,
             target_fps=spec.target_fps,
             poll_s=spec.poll_s,
+            timebase_scale=spec.timebase_scale,
         )
     return spec
 

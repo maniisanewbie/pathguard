@@ -62,7 +62,8 @@ class FileSource(CameraSource):
             if not ok:
                 index += 1
                 continue
-            yield Frame(index=index, t=index / self._fps, image=image, wall=time.time())
+            yield Frame(index=index, t=(index / self._fps) * self.spec.timebase_scale,
+                        image=image, wall=time.time())
             index += 1
 
     def close(self) -> None:

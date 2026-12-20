@@ -305,7 +305,12 @@ class CameraWorker:
             classes=VEHICLE_CLASS_IDS,
         )
         self.road = RoadAxis(camera.road.points, stations=camera.road.stations)
-        self.tracker = Tracker()
+        # A recording is sampled from a file, so its frames are further apart in
+        # footage time than a live camera's, and a night clip detects a vehicle
+        # in only some frames. The tracker is given a little more room there so a
+        # car that is seen two frames running becomes a track worth a speed.
+        self.tracker = (Tracker(iou_threshold=0.2, max_age=12, min_hits=2)
+                        if camera.is_recording else Tracker())
         self.speeds: Dict[int, SpeedEstimator] = {}
         self.laterals: Dict[int, SpeedEstimator] = {}
         # The mode comes from the source actually opened, not from the config's
@@ -318,6 +323,13 @@ class CameraWorker:
         self._thread: Optional[threading.Thread] = None
         self._last_frame_at: Optional[float] = None
         self.walker_station_m: Optional[float] = None   # set by the scorer
+
+    def _speed_estimator(self) -> SpeedEstimator:
+        """A recording is sampled from a file, so a short track is still a real
+        sequence: it needs fewer samples than a live camera to make a claim."""
+        if self.camera.is_recording:
+            return SpeedEstimator(window_s=2.0, min_samples=3, min_spread_s=0.4)
+        return SpeedEstimator()
 
     @property
     def measured(self) -> bool:
@@ -377,7 +389,7 @@ class CameraWorker:
             seen.add(tr.track_id)
             station, offset = self.road.project(*tr.ground)
             if self.measured:
-                est = self.speeds.setdefault(tr.track_id, SpeedEstimator())
+                est = self.speeds.setdefault(tr.track_id, self._speed_estimator())
                 est.add(t, station)
                 speed = est.speed()
                 if speed is None:
@@ -745,6 +757,17 @@ class Engine:
                 )
             self.state.risk = risk
             self._hold_banner(risk, now, worker, vehicles)
+            if cam.speed_is_estimate:
+                # The banner holds the sentence it raised, so the estimate wording
+                # has to be applied there too, not only to the live risk.
+                held = self.state.display_risk_held
+                if held is not None and held.speed_kmh is not None and not held.speed_is_estimate:
+                    self.state.display_risk_held = replace(
+                        held,
+                        message=held.message.replace(" at ", " at about ", 1)
+                                         .replace(" km/h", " km/h (estimated)", 1),
+                        speed_is_estimate=True,
+                    )
             if is_escalation(previous, risk.level):
                 raised = {
                         "t": round(now, 1),

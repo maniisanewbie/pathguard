@@ -11,13 +11,14 @@
       "name": "Simpang Batununggal, Bandung (recording)",
       "source": {
         "kind": "recording",
-        "path": "data/bandung_batununggal.mp4",
+        "path": "data/bandung_batununggal_82s.mp4",
         "start_s": 0,
-        "target_fps": 8
+        "target_fps": 12,
+        "timebase_scale": 1.025
       },
       "source_url": "https://atcs-dishub.bandung.go.id:1990/Batununggal/index.m3u8",
       "place": "Simpang Batununggal, Bandung, Indonesia",
-      "captured_at": "2026-12-20 22:33:03-22:34:36 WIB (15:33:03Z-15:34:36Z)",
+      "captured_at": "2026-12-20 22:42:59-22:44:19 WIB (15:42:59Z-15:44:19Z)",
       "crop": [
         0,
         0,
@@ -52,37 +53,37 @@
       ],
       "covers_m": [
         0,
-        30
+        29
       ],
       "lat": -6.949489,
       "lon": 107.626006,
-      "note": "recording of a live camera; speeds are estimates: 30 m of road assumed over the 310 px from the bottom of the frame to the zebra crossing",
+      "note": "recording of a live camera; container runs 2.5% fast and is corrected; speeds are estimates: the near carriageway is assumed 29 m across the 640 px frame, from a 4.5 m car reading about 100 px wide there",
       "road": {
         "points": [
           [
-            250,
-            480
+            0,
+            420
           ],
           [
-            250,
-            170
+            640,
+            420
           ]
         ],
         "stations": [
           0,
-          30
+          29
         ],
-        "bearing_deg": 0.0
+        "bearing_deg": 90.0
       },
       "speed_is_estimate": true
     }
   ],
   "walker": {
-    "start_m": 2.0,
-    "speed_mps": 1.2,
-    "crossing_m": 30.0,
+    "start_m": 3.0,
+    "speed_mps": 0.6,
+    "crossing_m": 29.0,
     "route_start_m": 0.0,
-    "route_end_m": 30.0
+    "route_end_m": 29.0
   },
   "risk": {
     "danger_s": 3.0,

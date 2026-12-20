@@ -433,6 +433,31 @@ no stock clip. Speed is measured in footage time, so a slow playback does not
 change it; if the camera is not calibrated, the speed is an estimate and says
 so rather than quoting a measured number.
 
+### The Bandung demo clip: its scale, its clock, and its tracker
+
+`configs/urban_junction_bandung.json` runs the demo on an 82-second recording of
+the Dinas Perhubungan Kota Bandung ATCS camera at Simpang Batununggal. Three
+things about it are stated rather than hidden:
+
+- **Clock.** A capture of a stalling HLS stream runs fast: this file's container
+  spans 82 s while the camera's own burned-in clock spans 80 s. Speeds computed
+  from the container timeline would read 2.4% low, so the source carries
+  `timebase_scale: 1.025` and the frames are re-stamped onto the camera's real
+  seconds. This is a measured correction, not a fudge.
+- **Scale.** 29 m assumed across the 640 px near carriageway, from a 4.5 m car
+  reading about 100 px wide there. It is an assumption, so the camera declares
+  `speed_is_estimate`, and every surface says "estimated" - console header, frame
+  strip ("ESTIMATED SPEED - not calibrated"), each speed row, the phone, and the
+  sentence itself: "Vehicle 11 at about 29 km/h (estimated) in a 45 km/h zone,
+  1 m away - close to you".
+- **Tracker.** A recording is sampled from a file, so its frames are further
+  apart in footage time than a live camera's, and this night clip detects a
+  vehicle in only some frames. Recording cameras get an IoU gate of 0.2, a
+  max age of 12 frames and two hits to confirm, and a speed estimator that needs
+  three samples over 0.4 s instead of five over 0.7 s. A parked vehicle still
+  never becomes a speeding one: `test_a_parked_car_is_not_a_proximity_threat`
+  holds, and the speed estimator refuses a burst of samples at one instant.
+
 ### What the camera is looking at, and what it is not
 
 This is a design boundary, not a limitation to be fixed later. The pin says

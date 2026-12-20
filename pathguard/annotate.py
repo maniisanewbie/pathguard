@@ -88,8 +88,13 @@ def annotate(
     # The strip is opaque and the mode chip has its own solid backing, so a
     # source that burns its own title into the top of the frame (a public
     # traffic camera usually does) cannot show through our text or sit under it.
-    text = "PRESENCE ONLY - no speed" if mode == "presence" else "MEASURED - speed and time to conflict"
-    colour = AMBER if mode == "presence" else GREEN
+    if mode == "presence":
+        text, colour = "PRESENCE ONLY - no speed", AMBER
+    elif camera.speed_is_estimate:
+        # Measured means calibrated, nothing else.
+        text, colour = "ESTIMATED SPEED - not calibrated", AMBER
+    else:
+        text, colour = "MEASURED - speed and time to conflict", GREEN
     (tw, th), base = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
     chip_w, chip_h = tw + 20, th + base + 8
     strip_h = max(34, chip_h + 8)
